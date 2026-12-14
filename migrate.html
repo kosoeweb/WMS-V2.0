@@ -8,14 +8,14 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.2">
+  <link rel="stylesheet" href="css/style.css?v=3.3">
 </head>
 <body class="bg-slate-100 p-4 md:p-8">
 
   <div class="max-w-4xl mx-auto card p-6 space-y-5 border-t-4 border-indigo-600">
     <div>
       <h1 class="text-xl font-extrabold text-slate-900">Supabase → Firebase Data Migration &amp; Verification</h1>
-      <p class="text-xs text-slate-500 mt-1">Transfers all WMS tables with automatic stock balance checksum verification and JSON backup.</p>
+      <p class="text-xs text-slate-500 mt-1">Transfers all WMS tables into 3-layer hierarchy with automatic stock balance checksum verification and JSON backup.</p>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 bg-slate-50 rounded-xl border text-xs">
@@ -139,30 +139,92 @@
           ...it,
           id: String(it.code).trim().toUpperCase(),
           code: String(it.code).trim().toUpperCase(),
+          childcat: it.childcat || '',
           status: it.status || 'Active',
           minStock: Number(it.minStock) || 0
         }));
         await DB.batchSave('items', mappedItems);
         log(`Saved ${mappedItems.length} items.`);
 
-        log('2/5 Migrating Locations to Firestore [locations]...');
-        const mappedLocs = fetched.locations.map((l, idx) => ({
-          id: `loc_${l.id || idx + 1}`,
-          main: l.main,
-          sub: l.sub,
-          fullName: `${l.main} - ${l.sub}`
-        }));
-        await DB.batchSave('locations', mappedLocs);
-        log(`Saved ${mappedLocs.length} locations.`);
+        log('2/5 Migrating Locations into 3-Layer Hierarchy [locations]...');
+        const mappedLocs = [];
+        const locL1Map = new Map();
+        const locL2Set = new Set();
 
-        log('3/5 Migrating Categories to Firestore [categories]...');
-        const mappedCats = fetched.settings.map((c, idx) => ({
-          id: `cat_${c.id || idx + 1}`,
-          cat: c.cat,
-          subcat: c.subcat || ''
-        }));
+        fetched.locations.forEach((l, idx) => {
+          const mainName = String(l.main || '').trim();
+          const subName = String(l.sub || '').trim();
+          if (!mainName) return;
+
+          let l1 = locL1Map.get(mainName.toLowerCase());
+          if (!l1) {
+            l1 = {
+              id: `loc_l1_${locL1Map.size + 1}`,
+              name: mainName,
+              level: 1,
+              parentId: '',
+              fullName: mainName
+            };
+            locL1Map.set(mainName.toLowerCase(), l1);
+            mappedLocs.push(l1);
+          }
+
+          if (subName) {
+            const l2Key = `${l1.id}|||${subName.toLowerCase()}`;
+            if (!locL2Set.has(l2Key)) {
+              locL2Set.add(l2Key);
+              mappedLocs.push({
+                id: `loc_${l.id || idx + 1}`,
+                name: subName,
+                level: 2,
+                parentId: l1.id,
+                fullName: `${mainName} > ${subName}`
+              });
+            }
+          }
+        });
+        await DB.batchSave('locations', mappedLocs);
+        log(`Saved ${mappedLocs.length} 3-layer location nodes.`);
+
+        log('3/5 Migrating Categories into 3-Layer Hierarchy [categories]...');
+        const mappedCats = [];
+        const catL1Map = new Map();
+        const catL2Set = new Set();
+
+        fetched.settings.forEach((c, idx) => {
+          const catName = String(c.cat || '').trim();
+          const subName = String(c.subcat || '').trim();
+          if (!catName) return;
+
+          let l1 = catL1Map.get(catName.toLowerCase());
+          if (!l1) {
+            l1 = {
+              id: `cat_l1_${catL1Map.size + 1}`,
+              name: catName,
+              cat: catName,
+              level: 1,
+              parentId: ''
+            };
+            catL1Map.set(catName.toLowerCase(), l1);
+            mappedCats.push(l1);
+          }
+
+          if (subName) {
+            const l2Key = `${l1.id}|||${subName.toLowerCase()}`;
+            if (!catL2Set.has(l2Key)) {
+              catL2Set.add(l2Key);
+              mappedCats.push({
+                id: `cat_${c.id || idx + 1}`,
+                name: subName,
+                cat: subName,
+                level: 2,
+                parentId: l1.id
+              });
+            }
+          }
+        });
         await DB.batchSave('categories', mappedCats);
-        log(`Saved ${mappedCats.length} category pairs.`);
+        log(`Saved ${mappedCats.length} 3-layer category nodes.`);
 
         log('4/5 Migrating Transactions to Firestore [transactions]...');
         const mappedTxns = fetched.transactions.map((t, idx) => ({
