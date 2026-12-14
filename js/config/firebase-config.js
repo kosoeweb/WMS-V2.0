@@ -1,7 +1,7 @@
+// === START OF js/config/firebase-config.js (ကုတ်အစ) ===
 import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { getStorage } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
 export const firebaseConfig = {
   apiKey: "AIzaSyB0_nh6aWDolHIBb9uzmMKiscoFvn4RASg",
@@ -15,7 +15,6 @@ export const firebaseConfig = {
 export const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app);
 
 // Admin session မပျက်စေဘဲ ဝန်ထမ်းအကောင့်အသစ် ဖွင့်ပေးနိုင်ရန် Secondary App
 export function getSecondaryAuth() {
@@ -24,3 +23,4 @@ export function getSecondaryAuth() {
   const secApp = existing || initializeApp(firebaseConfig, secName);
   return getAuth(secApp);
 }
+// === END OF js/config/firebase-config.js (ကုတ်အဆုံး) ===
