@@ -1,3 +1,4 @@
+/* === START OF js/modules/settings.js (ကုတ်အစ) === */
 import { DB } from '../core/db.js';
 import { Auth } from '../core/auth.js';
 import { i18n } from '../core/i18n.js';
@@ -12,10 +13,9 @@ const WMS_COLLECTIONS = ['items', 'transactions', 'locations', 'categories', 'au
 const BRAND_CACHE_KEY = 'smartwms_brand_cache';
 
 export async function renderSettings(container, initialTab = 'company') {
-  const [settingsList, employees, locations, logs] = await Promise.all([
+  const [settingsList, employees, logs] = await Promise.all([
     DB.getAll('settings'),
     DB.getAll('employees'),
-    DB.getAll('locations'),
     DB.getAll('auditLogs')
   ]);
   const s = settingsList[0] || { id: 'main', printConfig: {}, barcodeConfig: {} };
@@ -34,7 +34,7 @@ export async function renderSettings(container, initialTab = 'company') {
     <div class="card p-2 mb-4 flex gap-1.5 overflow-x-auto">
       ${TABS.map(t => `
         <button data-stab="${t.id}" class="tab-btn ${initialTab === t.id ? 'active' : ''}">
-          <i class="fa-solid ${t.icon} mr-1.5"></i>${t.label}
+          <i class="fa-solid ${t.icon}"></i> ${t.label}
         </button>
       `).join('')}
     </div>
@@ -146,7 +146,7 @@ export async function renderSettings(container, initialTab = 'company') {
 
     const openUserModal = (u = null) => {
       const isEdit = !!u;
-      const user = u || { name: '', email: '', tier: 'Staff', active: true, permissions: ['dashboard', 'transactions', 'reports'] };
+      const user = u || { name: '', email: '', tier: 'Staff', active: true, canEditDelete: false, permissions: ['dashboard', 'transactions', 'reports'] };
       const isAll = (user.permissions || []).includes('all');
 
       Utils.openModal(isEdit ? `Edit User: ${user.name}` : 'Create User + Firebase Login', `
@@ -167,7 +167,10 @@ export async function renderSettings(container, initialTab = 'company') {
               ${ALL_PERMS.map(p => `<label class="flex items-center gap-1.5"><input type="checkbox" name="uperm" value="${p}" ${isAll || (user.permissions || []).includes(p) ? 'checked' : ''}> ${p}</label>`).join('')}
             </div>
           </div>
-          <label class="flex items-center gap-2 font-semibold"><input id="u-act" type="checkbox" ${user.active !== false ? 'checked' : ''}> Active Account</label>
+          <div class="flex flex-wrap gap-4 font-semibold">
+            <label class="flex items-center gap-2"><input id="u-ced" type="checkbox" ${isAll || user.canEditDelete ? 'checked' : ''}> Allow Edit Existing Txns</label>
+            <label class="flex items-center gap-2"><input id="u-act" type="checkbox" ${user.active !== false ? 'checked' : ''}> Active Account</label>
+          </div>
           <button type="submit" class="btn-primary w-full justify-center">Save User &amp; Rights</button>
         </form>
       `, 'md');
@@ -198,6 +201,7 @@ export async function renderSettings(container, initialTab = 'company') {
           email,
           tier: document.getElementById('u-tier').value.trim(),
           active: document.getElementById('u-act').checked,
+          canEditDelete: isAdmin || document.getElementById('u-ced').checked,
           permissions: perms
         });
         await Audit.log(isEdit ? 'USER_UPDATED' : 'USER_CREATED', 'settings', email);
@@ -222,7 +226,7 @@ export async function renderSettings(container, initialTab = 'company') {
       <form id="f-tg" class="card p-5 max-w-2xl space-y-4 text-xs">
         <div class="border-b pb-2">
           <h3 class="font-bold text-base"><i class="fa-solid fa-paper-plane text-sky-600 mr-1.5"></i>Telegram Bot Alerts</h3>
-          <p class="text-slate-500">Get instant Telegram notifications whenever Stock IN, Stock OUT, or Transfers occur.</p>
+          <p class="text-slate-500">Get instant Telegram notifications whenever Stock IN, Stock OUT, Transfers, or Low Stock occur.</p>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div><label class="font-semibold block mb-1">Bot Token</label><input name="botToken" value="${cfg.botToken}" class="input-field font-mono" placeholder="123456789:ABCdef..."></div>
@@ -232,6 +236,7 @@ export async function renderSettings(container, initialTab = 'company') {
           <label class="flex items-center gap-2"><input type="checkbox" name="enabled" ${cfg.enabled ? 'checked' : ''}> Enable Telegram Alerts</label>
           <label class="flex items-center gap-2"><input type="checkbox" name="onStockIn" ${cfg.onStockIn ? 'checked' : ''}> Notify on Stock IN</label>
           <label class="flex items-center gap-2"><input type="checkbox" name="onStockOut" ${cfg.onStockOut ? 'checked' : ''}> Notify on Stock OUT &amp; Transfer</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="onLowStock" ${cfg.onLowStock ? 'checked' : ''}> Alert when Item reaches Min Stock</label>
         </div>
         <div class="flex gap-2">
           <button type="submit" class="btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Telegram Settings</button>
@@ -248,7 +253,8 @@ export async function renderSettings(container, initialTab = 'company') {
         chatId: String(fd.get('chatId') || '').trim(),
         enabled: fd.get('enabled') === 'on',
         onStockIn: fd.get('onStockIn') === 'on',
-        onStockOut: fd.get('onStockOut') === 'on'
+        onStockOut: fd.get('onStockOut') === 'on',
+        onLowStock: fd.get('onLowStock') === 'on'
       };
     };
 
@@ -268,40 +274,73 @@ export async function renderSettings(container, initialTab = 'company') {
     };
   }
 
-  // 4. PRINT & BARCODE STICKER SETUP
+  // 4. PRINT (A4 / 80MM THERMAL / DHL WAYBILL) & BARCODE STICKER SETUP
   else if (initialTab === 'print') {
     const bc = BarcodeTool.defaultConfig(s.barcodeConfig || {});
+    const lhMode = pc.letterheadMode || 'standard';
+
     panel.innerHTML = `
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
         <form id="f-print" class="card p-5 space-y-3">
           <div class="flex justify-between items-center border-b pb-2">
-            <h3 class="font-bold text-sm"><i class="fa-solid fa-file-invoice text-blue-600 mr-1"></i>Voucher &amp; Letterhead Setup</h3>
+            <h3 class="font-bold text-sm"><i class="fa-solid fa-file-invoice text-blue-600 mr-1"></i>Voucher, Waybill &amp; Receipt Setup</h3>
             <button type="button" id="btn-test-print" class="btn-secondary text-xs"><i class="fa-solid fa-print"></i> Test Print</button>
           </div>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <div><label class="font-semibold block mb-1">Default Format</label>
+              <select id="pc-layout" class="input-field">
+                <option value="a4_modern" ${pc.layout !== 'thermal' && pc.layout !== 'waybill' ? 'selected' : ''}>Modern A4</option>
+                <option value="waybill" ${pc.layout === 'waybill' ? 'selected' : ''}>DHL Waybill</option>
+                <option value="thermal" ${pc.layout === 'thermal' ? 'selected' : ''}>80mm Thermal</option>
+              </select>
+            </div>
             <div><label class="font-semibold block mb-1">Paper Size</label>
               <select id="pc-paper" class="input-field">
                 <option value="A4" ${pc.paperSize !== 'A5' ? 'selected' : ''}>A4</option>
                 <option value="A5" ${pc.paperSize === 'A5' ? 'selected' : ''}>A5</option>
               </select>
             </div>
-            <div><label class="font-semibold block mb-1">Accent Color</label><input id="pc-color" type="color" class="input-field h-9 p-1" value="${pc.accentColor || '#1e3a8a'}"></div>
-            <div><label class="font-semibold block mb-1">Divider Line (px)</label><input id="pc-linepx" type="number" min="0" max="6" class="input-field" value="${pc.headerLinePx ?? 2}"></div>
+            <div><label class="font-semibold block mb-1">Accent Color</label><input id="pc-color" type="color" class="input-field h-9 p-1" value="${pc.accentColor || '#0f172a'}"></div>
+            <div><label class="font-semibold block mb-1">Divider (px)</label><input id="pc-linepx" type="number" min="0" max="6" class="input-field" value="${pc.headerLinePx ?? 2}"></div>
           </div>
+
+          <div class="p-3 bg-indigo-50/60 rounded-xl border border-indigo-200 space-y-2">
+            <label class="font-bold text-indigo-950 block">Top Letterhead Mode (For A4)</label>
+            <select id="pc-lh-mode" class="input-field font-semibold">
+              <option value="standard" ${lhMode === 'standard' ? 'selected' : ''}>Standard (Logo + Company Info)</option>
+              <option value="preprinted" ${lhMode === 'preprinted' ? 'selected' : ''}>Pre-Printed Paper (Blank Top Gap)</option>
+            </select>
+            <div id="pc-blank-wrap" class="${lhMode === 'preprinted' ? '' : 'hidden'}">
+              <label class="font-semibold block mb-1">Blank Top Space (mm)</label>
+              <input id="pc-lh-blank" type="number" min="0" max="120" class="input-field w-32" value="${pc.letterheadBlankTopMm ?? 35}">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 font-semibold p-2.5 bg-slate-50 rounded-xl border">
+            <label class="flex items-center gap-1.5"><input id="pc-slogo" type="checkbox" ${pc.showLogo !== false ? 'checked' : ''}> Show Logo</label>
+            <label class="flex items-center gap-1.5"><input id="pc-saddr" type="checkbox" ${pc.showCompanyAddress !== false ? 'checked' : ''}> Show Address</label>
+            <label class="flex items-center gap-1.5"><input id="pc-ssign" type="checkbox" ${pc.showSignatures !== false ? 'checked' : ''}> Signature Lines</label>
+          </div>
+
+          <div><label class="font-semibold block mb-1">Terms / Note</label><textarea id="pc-terms" rows="2" class="input-field">${pc.termsText || ''}</textarea></div>
           <div><label class="font-semibold block mb-1">Footer Note</label><textarea id="pc-foot" rows="2" class="input-field">${pc.footerNote || ''}</textarea></div>
           <button type="submit" class="btn-primary w-full justify-center">Save Print Settings</button>
         </form>
 
-        <form id="f-bc" class="card p-5 space-y-3">
+        <form id="f-bc" class="card p-5 space-y-3 h-fit">
           <div class="flex justify-between items-center border-b pb-2">
             <h3 class="font-bold text-sm"><i class="fa-solid fa-barcode text-blue-600 mr-1"></i>QR &amp; Barcode Label Setup (mm)</h3>
             <button type="button" id="btn-test-bc" class="btn-secondary text-xs"><i class="fa-solid fa-print"></i> Test Label</button>
           </div>
           <div>
-            <label class="font-semibold block mb-1">Preset</label>
+            <label class="font-semibold block mb-1">Paper Preset</label>
             <select id="bc-preset" class="input-field font-semibold">
               ${BarcodeTool.PAPER_PRESETS.map(p => `<option value="${p.id}" ${bc.paperPreset === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}
             </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="font-semibold block mb-1">Paper Width (mm)</label><input id="bc-pw" type="number" step="0.5" class="input-field" value="${bc.paperWidthMm}"></div>
+            <div><label class="font-semibold block mb-1">Paper Height (mm)</label><input id="bc-ph" type="number" step="0.5" class="input-field" value="${bc.paperHeightMm}"></div>
           </div>
           <div class="grid grid-cols-3 gap-2">
             <div><label class="font-semibold block mb-1">Label Width (mm)</label><input id="bc-w" type="number" step="0.5" class="input-field" value="${bc.labelWidthMm}"></div>
@@ -318,41 +357,76 @@ export async function renderSettings(container, initialTab = 'company') {
       </div>
     `;
 
+    document.getElementById('pc-lh-mode').onchange = (e) => {
+      document.getElementById('pc-blank-wrap').classList.toggle('hidden', e.target.value !== 'preprinted');
+    };
+
+    document.getElementById('bc-preset').onchange = (e) => {
+      const p = BarcodeTool.PAPER_PRESETS.find(x => x.id === e.target.value);
+      if (!p || p.id === 'CUSTOM') return;
+      document.getElementById('bc-pw').value = p.w;
+      document.getElementById('bc-ph').value = p.h;
+      document.getElementById('bc-w').value = p.lw;
+      document.getElementById('bc-h').value = p.lh;
+      document.getElementById('bc-cols').value = p.cols;
+    };
+
+    const readPC = () => ({
+      ...pc,
+      layout: document.getElementById('pc-layout').value,
+      paperSize: document.getElementById('pc-paper').value,
+      accentColor: document.getElementById('pc-color').value,
+      headerLinePx: Number(document.getElementById('pc-linepx').value),
+      letterheadMode: document.getElementById('pc-lh-mode').value,
+      letterheadBlankTopMm: Number(document.getElementById('pc-lh-blank').value ?? 35),
+      showLogo: document.getElementById('pc-slogo').checked,
+      showCompanyAddress: document.getElementById('pc-saddr').checked,
+      showSignatures: document.getElementById('pc-ssign').checked,
+      termsText: document.getElementById('pc-terms').value,
+      footerNote: document.getElementById('pc-foot').value
+    });
+
+    const readBC = () => ({
+      ...bc,
+      paperPreset: document.getElementById('bc-preset').value,
+      paperWidthMm: Number(document.getElementById('bc-pw').value) || 210,
+      paperHeightMm: Number(document.getElementById('bc-ph').value) || 297,
+      labelWidthMm: Number(document.getElementById('bc-w').value) || 64,
+      labelHeightMm: Number(document.getElementById('bc-h').value) || 34,
+      columns: Number(document.getElementById('bc-cols').value) || 3,
+      showCompany: document.getElementById('bc-sco').checked,
+      showQR: document.getElementById('bc-sqr').checked,
+      showBorder: document.getElementById('bc-sbdr').checked
+    });
+
     document.getElementById('f-print').onsubmit = async (e) => {
       e.preventDefault();
-      await DB.save('settings', {
-        ...s, id: 'main',
-        printConfig: {
-          ...pc,
-          paperSize: document.getElementById('pc-paper').value,
-          accentColor: document.getElementById('pc-color').value,
-          headerLinePx: Number(document.getElementById('pc-linepx').value),
-          footerNote: document.getElementById('pc-foot').value
-        }
-      });
+      await DB.save('settings', { ...s, id: 'main', printConfig: readPC() });
       Utils.toast('Print settings saved!');
     };
 
     document.getElementById('f-bc').onsubmit = async (e) => {
       e.preventDefault();
-      await DB.save('settings', {
-        ...s, id: 'main',
-        barcodeConfig: {
-          ...bc,
-          paperPreset: document.getElementById('bc-preset').value,
-          labelWidthMm: Number(document.getElementById('bc-w').value),
-          labelHeightMm: Number(document.getElementById('bc-h').value),
-          columns: Number(document.getElementById('bc-cols').value),
-          showCompany: document.getElementById('bc-sco').checked,
-          showQR: document.getElementById('bc-sqr').checked,
-          showBorder: document.getElementById('bc-sbdr').checked
-        }
-      });
+      await DB.save('settings', { ...s, id: 'main', barcodeConfig: readBC() });
       Utils.toast('Barcode setup saved!');
     };
 
+    document.getElementById('btn-test-print').onclick = () => {
+      Utils.printDocument({
+        title: 'STOCK DISPATCH VOUCHER',
+        docNo: 'TRF-261214-001',
+        date: Utils.nowStr(),
+        statusBadge: 'TRANSFER',
+        partyTitle: 'Destination Branch',
+        partyName: 'Mandalay Branch Warehouse',
+        bodyHTML: `<table><thead><tr><th>#</th><th>Code</th><th>Item</th><th>Location</th><th style="text-align:right;">Qty</th></tr></thead><tbody><tr><td>1</td><td>UT-1001</td><td>Hydraulic Filter</td><td>Warehouse A › Zone 1 › Rack 1</td><td style="text-align:right;font-weight:700;">10</td></tr></tbody></table>`,
+        totalsHTML: `<strong>Total Qty: 10</strong>`,
+        settings: { ...s, printConfig: readPC() }
+      });
+    };
+
     document.getElementById('btn-test-bc').onclick = () => {
-      BarcodeTool.printLabels({ code: 'UT-1001', name: 'Sample Hydraulic Filter', size: 'Standard' }, 3, s.companyName || 'SmartWMS', bc);
+      BarcodeTool.printLabels({ code: 'UT-1001', name: 'Sample Hydraulic Filter', size: 'Standard' }, 3, s.companyName || 'SmartWMS', readBC());
     };
   }
 
@@ -450,3 +524,4 @@ export async function renderSettings(container, initialTab = 'company') {
     };
   }
 }
+/* === END OF js/modules/settings.js (ကုတ်အဆုံး) === */
