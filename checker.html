@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.2">
+  <link rel="stylesheet" href="css/style.css?v=3.3">
 </head>
 <body class="bg-slate-100 min-h-screen pb-10">
 
@@ -127,7 +127,7 @@
 
       document.getElementById('res-name').textContent = it.name;
       document.getElementById('res-code').textContent = `Code: ${it.code}`;
-      document.getElementById('res-cat').textContent = [it.cat, it.subcat].filter(Boolean).join(' / ') || '-';
+      document.getElementById('res-cat').textContent = [it.cat, it.subcat, it.childcat].filter(Boolean).join(' › ') || '-';
       document.getElementById('res-other').textContent = it.other || '-';
       document.getElementById('res-desc').textContent = it.desc_text || '-';
       document.getElementById('res-total').textContent = total.toLocaleString();
