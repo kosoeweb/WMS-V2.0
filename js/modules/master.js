@@ -1,3 +1,4 @@
+/* === START OF js/modules/master.js (ကုတ်အစ) === */
 import { DB } from '../core/db.js';
 import { Auth } from '../core/auth.js';
 import { Utils } from '../core/utils.js';
@@ -7,8 +8,31 @@ import { Audit } from '../core/audit.js';
 import { storage } from '../config/firebase-config.js';
 import { ref, uploadString, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
+// Helper: Build full 3-layer path for Categories
+export function getCategoryPath(c, allCats) {
+  if (!c) return '';
+  if (!c.level) return c.subcat ? `${c.cat} > ${c.subcat}` : (c.cat || '');
+  const name = c.name || c.cat || '';
+  if (c.level === 1) return name;
+  const p1 = allCats.find(x => x.id === c.parentId);
+  if (c.level === 2) return `${p1?.name || p1?.cat || '?'} > ${name}`;
+  const p0 = allCats.find(x => x.id === p1?.parentId);
+  return `${p0?.name || p0?.cat || '?'} > ${p1?.name || p1?.cat || '?'} > ${name}`;
+}
+
+// Helper: Build full 3-layer path for Locations
+export function getLocationPath(l, allLocs) {
+  if (!l) return '';
+  if (!l.level) return l.fullName || (l.sub ? `${l.main} - ${l.sub}` : (l.main || ''));
+  if (l.level === 1) return l.name;
+  const p1 = allLocs.find(x => x.id === l.parentId);
+  if (l.level === 2) return `${p1?.name || '?'} > ${l.name}`;
+  const p0 = allLocs.find(x => x.id === p1?.parentId);
+  return `${p0?.name || '?'} > ${p1?.name || '?'} > ${l.name}`;
+}
+
 export async function renderMaster(container, activeTab = 'items') {
-  const [items, categories, locations, settingsList] = await Promise.all([
+  const [items, rawCategories, rawLocations, settingsList] = await Promise.all([
     DB.getAll('items'),
     DB.getAll('categories'),
     DB.getAll('locations'),
@@ -17,11 +41,24 @@ export async function renderMaster(container, activeTab = 'items') {
   const s = settingsList[0] || {};
   const canEdit = Auth.can('all') || Auth.can('master');
 
+  // Normalize legacy records seamlessly into 3-layer compatible view
+  const categories = rawCategories.map(c => ({
+    ...c,
+    level: c.level || (c.subcat ? 2 : 1),
+    name: c.name || c.subcat || c.cat || ''
+  }));
+
+  const locations = rawLocations.map(l => ({
+    ...l,
+    level: l.level || (l.sub ? 2 : 1),
+    name: l.name || l.sub || l.main || ''
+  }));
+
   container.innerHTML = `
     <div class="card p-2 mb-4 flex gap-1.5 overflow-x-auto">
-      <button data-mtab="items" class="tab-btn ${activeTab === 'items' ? 'active' : ''}"><i class="fa-solid fa-boxes-stacked mr-1.5"></i>Items Catalog (${items.length})</button>
-      <button data-mtab="locations" class="tab-btn ${activeTab === 'locations' ? 'active' : ''}"><i class="fa-solid fa-warehouse mr-1.5"></i>Locations (${locations.length})</button>
-      <button data-mtab="categories" class="tab-btn ${activeTab === 'categories' ? 'active' : ''}"><i class="fa-solid fa-sitemap mr-1.5"></i>Categories (${categories.length})</button>
+      <button data-mtab="items" class="tab-btn ${activeTab === 'items' ? 'active' : ''}"><i class="fa-solid fa-boxes-stacked"></i> Items Catalog (${items.length})</button>
+      <button data-mtab="locations" class="tab-btn ${activeTab === 'locations' ? 'active' : ''}"><i class="fa-solid fa-warehouse"></i> Locations 3-Layer (${locations.length})</button>
+      <button data-mtab="categories" class="tab-btn ${activeTab === 'categories' ? 'active' : ''}"><i class="fa-solid fa-sitemap"></i> Categories 3-Layer (${categories.length})</button>
     </div>
     <div id="master-panel"></div>
   `;
@@ -32,7 +69,9 @@ export async function renderMaster(container, activeTab = 'items') {
 
   const panel = document.getElementById('master-panel');
 
+  // ==========================================
   // TAB 1: ITEMS CATALOG
+  // ==========================================
   if (activeTab === 'items') {
     const uniqueCats = [...new Set(items.map(i => i.cat).filter(Boolean))];
     panel.innerHTML = `
@@ -40,7 +79,7 @@ export async function renderMaster(container, activeTab = 'items') {
         <div class="flex flex-wrap gap-2 justify-between items-center">
           <div class="flex flex-wrap gap-2 items-center">
             <input id="itm-q" class="input-field text-xs w-56" placeholder="Search code, name, other name...">
-            <select id="itm-cat" class="input-field text-xs w-40">
+            <select id="itm-cat" class="input-field text-xs w-44">
               <option value="">All Categories</option>
               ${uniqueCats.map(c => `<option value="${c}">${c}</option>`).join('')}
             </select>
@@ -64,7 +103,7 @@ export async function renderMaster(container, activeTab = 'items') {
                 <th class="p-2.5">Photo</th>
                 <th class="p-2.5">Item Code</th>
                 <th class="p-2.5">Name / Other Name</th>
-                <th class="p-2.5">Category</th>
+                <th class="p-2.5">Category Path</th>
                 <th class="p-2.5">Size / Unit</th>
                 <th class="p-2.5 text-right">Min Stock</th>
                 <th class="p-2.5">Status</th>
@@ -89,28 +128,31 @@ export async function renderMaster(container, activeTab = 'items') {
         return true;
       }).sort((a, b) => String(a.code).localeCompare(String(b.code)));
 
-      document.getElementById('itm-tbody').innerHTML = filtered.length ? filtered.map(it => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-2.5">
-            ${it.photoUrl
-              ? `<img src="${it.photoUrl}" class="w-10 h-10 object-cover rounded-lg border">`
-              : `<div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i class="fa-solid fa-box"></i></div>`}
-          </td>
-          <td class="p-2.5 font-mono font-bold text-blue-700">${it.code}</td>
-          <td class="p-2.5">
-            <div class="font-bold text-slate-800">${it.name}</div>
-            ${it.other ? `<div class="text-[11px] text-slate-500">${it.other}</div>` : ''}
-          </td>
-          <td class="p-2.5"><span class="badge bg-slate-100 text-slate-700">${it.cat || '-'}</span> ${it.subcat ? `<span class="text-slate-400">› ${it.subcat}</span>` : ''}</td>
-          <td class="p-2.5">${[it.size, it.unit].filter(Boolean).join(' / ') || '-'}</td>
-          <td class="p-2.5 text-right font-semibold">${it.minStock || 0}</td>
-          <td class="p-2.5"><span class="badge ${(it.status || 'Active') === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${it.status || 'Active'}</span></td>
-          <td class="p-2.5 text-right whitespace-nowrap space-x-2">
-            <button data-pr-itm="${it.code}" class="text-indigo-600 font-semibold" title="Print QR & Barcode"><i class="fa-solid fa-qrcode"></i> Label</button>
-            ${canEdit ? `<button data-ed-itm="${it.code}" class="text-blue-600 font-semibold">Edit</button>` : ''}
-          </td>
-        </tr>
-      `).join('') : `<tr><td colspan="8" class="p-6 text-center text-slate-400">No items found.</td></tr>`;
+      document.getElementById('itm-tbody').innerHTML = filtered.length ? filtered.map(it => {
+        const catDisplay = [it.cat, it.subcat, it.childcat].filter(Boolean).join(' › ') || '-';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2.5">
+              ${it.photoUrl
+                ? `<img src="${it.photoUrl}" class="prod-thumb">`
+                : `<div class="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400"><i class="fa-solid fa-box"></i></div>`}
+            </td>
+            <td class="p-2.5 font-mono font-bold text-blue-700">${it.code}</td>
+            <td class="p-2.5">
+              <div class="font-bold text-slate-800">${it.name}</div>
+              ${it.other ? `<div class="text-[11px] text-slate-500">${it.other}</div>` : ''}
+            </td>
+            <td class="p-2.5 text-slate-600">${catDisplay}</td>
+            <td class="p-2.5">${[it.size, it.unit].filter(Boolean).join(' / ') || '-'}</td>
+            <td class="p-2.5 text-right font-semibold">${it.minStock || 0}</td>
+            <td class="p-2.5"><span class="badge ${(it.status || 'Active') === 'Active' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${it.status || 'Active'}</span></td>
+            <td class="p-2.5 text-right whitespace-nowrap space-x-2">
+              <button data-pr-itm="${it.code}" class="text-indigo-600 font-semibold" title="Print QR & Barcode"><i class="fa-solid fa-qrcode"></i> Label</button>
+              ${canEdit ? `<button data-ed-itm="${it.code}" class="text-blue-600 font-semibold">Edit</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="8" class="p-6 text-center text-slate-400">No items found.</td></tr>`;
 
       panel.querySelectorAll('[data-pr-itm]').forEach(btn => {
         btn.onclick = () => {
@@ -127,8 +169,9 @@ export async function renderMaster(container, activeTab = 'items') {
 
     const openItemModal = (existing = null) => {
       const isEdit = !!existing;
-      const it = existing || { code: '', name: '', cat: '', subcat: '', size: '', unit: 'PCS', minStock: 0, other: '', desc_text: '', remark: '', photoUrl: '', status: 'Active' };
-      const catNames = [...new Set(categories.map(c => c.cat).filter(Boolean))];
+      const it = existing || { code: '', name: '', cat: '', subcat: '', childcat: '', size: '', unit: 'PCS', minStock: 0, other: '', desc_text: '', remark: '', photoUrl: '', status: 'Active' };
+      const allCatPaths = categories.map(c => getCategoryPath(c, categories));
+      const l1Names = [...new Set(categories.filter(c => c.level === 1).map(c => c.name))];
 
       Utils.openModal(isEdit ? `Edit Item: ${it.code}` : 'Create New Item', `
         <form id="f-item" class="space-y-3 text-xs">
@@ -136,22 +179,27 @@ export async function renderMaster(container, activeTab = 'items') {
             <div><label class="font-semibold block mb-1">Item Code *</label><input id="im-code" class="input-field font-mono uppercase" value="${it.code}" ${isEdit ? 'readonly' : ''} required></div>
             <div class="md:col-span-2"><label class="font-semibold block mb-1">Item Name *</label><input id="im-name" class="input-field" value="${it.name}" required></div>
             <div>
-              <label class="font-semibold block mb-1">Category *</label>
-              <input id="im-cat" list="cat-dl" class="input-field" value="${it.cat}" required>
-              <datalist id="cat-dl">${catNames.map(c => `<option value="${c}">`).join('')}</datalist>
+              <label class="font-semibold block mb-1">Layer 1: Main Category *</label>
+              <input id="im-cat" list="cat-l1-dl" class="input-field" value="${it.cat}" required>
+              <datalist id="cat-l1-dl">${l1Names.map(c => `<option value="${c}">`).join('')}</datalist>
             </div>
             <div>
-              <label class="font-semibold block mb-1">Sub-Category</label>
-              <input id="im-subcat" list="subcat-dl" class="input-field" value="${it.subcat || ''}">
-              <datalist id="subcat-dl"></datalist>
+              <label class="font-semibold block mb-1">Layer 2: Sub-Category</label>
+              <input id="im-subcat" list="cat-l2-dl" class="input-field" value="${it.subcat || ''}">
+              <datalist id="cat-l2-dl"></datalist>
+            </div>
+            <div>
+              <label class="font-semibold block mb-1">Layer 3: Child Category</label>
+              <input id="im-childcat" list="cat-l3-dl" class="input-field" value="${it.childcat || ''}">
+              <datalist id="cat-l3-dl"></datalist>
             </div>
             <div><label class="font-semibold block mb-1">Size / Spec</label><input id="im-size" class="input-field" value="${it.size || ''}"></div>
             <div><label class="font-semibold block mb-1">Unit (PCS/BOX/SET)</label><input id="im-unit" class="input-field" value="${it.unit || 'PCS'}"></div>
             <div><label class="font-semibold block mb-1">Min Stock Alert Level</label><input id="im-min" type="number" min="0" class="input-field" value="${it.minStock || 0}"></div>
-            <div><label class="font-semibold block mb-1">Other Name / Alias</label><input id="im-other" class="input-field" value="${it.other || ''}"></div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div><label class="font-semibold block mb-1">Other Name / Alias</label><input id="im-other" class="input-field" value="${it.other || ''}"></div>
             <div><label class="font-semibold block mb-1">Description</label><input id="im-desc" class="input-field" value="${it.desc_text || ''}"></div>
             <div>
               <label class="font-semibold block mb-1">Status</label>
@@ -176,12 +224,20 @@ export async function renderMaster(container, activeTab = 'items') {
       `, 'lg');
 
       let pendingBase64 = '';
-      const syncSubcatList = (catVal) => {
-        const subs = categories.filter(c => c.cat === catVal && c.subcat).map(c => c.subcat);
-        document.getElementById('subcat-dl').innerHTML = [...new Set(subs)].map(sc => `<option value="${sc}">`).join('');
+      const syncCatLists = () => {
+        const l1Val = document.getElementById('im-cat').value.trim();
+        const l2Val = document.getElementById('im-subcat').value.trim();
+        const l1Obj = categories.find(c => c.level === 1 && c.name.toLowerCase() === l1Val.toLowerCase());
+        const l2List = categories.filter(c => c.level === 2 && (!l1Obj || c.parentId === l1Obj.id));
+        document.getElementById('cat-l2-dl').innerHTML = [...new Set(l2List.map(x => x.name))].map(n => `<option value="${n}">`).join('');
+
+        const l2Obj = l2List.find(c => c.name.toLowerCase() === l2Val.toLowerCase());
+        const l3List = categories.filter(c => c.level === 3 && (!l2Obj || c.parentId === l2Obj.id));
+        document.getElementById('cat-l3-dl').innerHTML = [...new Set(l3List.map(x => x.name))].map(n => `<option value="${n}">`).join('');
       };
-      syncSubcatList(it.cat);
-      document.getElementById('im-cat').oninput = (e) => syncSubcatList(e.target.value);
+      syncCatLists();
+      document.getElementById('im-cat').oninput = syncCatLists;
+      document.getElementById('im-subcat').oninput = syncCatLists;
 
       document.getElementById('im-file').onchange = async (e) => {
         const f = e.target.files?.[0];
@@ -222,6 +278,7 @@ export async function renderMaster(container, activeTab = 'items') {
             name: document.getElementById('im-name').value.trim(),
             cat: document.getElementById('im-cat').value.trim(),
             subcat: document.getElementById('im-subcat').value.trim(),
+            childcat: document.getElementById('im-childcat').value.trim(),
             size: document.getElementById('im-size').value.trim(),
             unit: document.getElementById('im-unit').value.trim() || 'PCS',
             minStock: Number(document.getElementById('im-min').value) || 0,
@@ -247,7 +304,6 @@ export async function renderMaster(container, activeTab = 'items') {
     ['itm-q', 'itm-cat', 'itm-st'].forEach(id => document.getElementById(id).oninput = drawTable);
     if (document.getElementById('btn-new-item')) document.getElementById('btn-new-item').onclick = () => openItemModal();
 
-    // Base64 photoUrl (>32,767 chars) ကို Excel cell overflow မဖြစ်စေရန် ရှင်းထုတ်ပြီး Export လုပ်ခြင်း
     document.getElementById('btn-exp-items').onclick = () => {
       const cleanRows = items.map(({ photoUrl, ...rest }) => ({
         ...rest,
@@ -265,6 +321,7 @@ export async function renderMaster(container, activeTab = 'items') {
             name: String(r.name).trim(),
             cat: String(r.cat || 'General').trim(),
             subcat: String(r.subcat || '').trim(),
+            childcat: String(r.childcat || '').trim(),
             size: String(r.size || '').trim(),
             unit: String(r.unit || 'PCS').trim(),
             minStock: Number(r.minStock) || 0,
@@ -281,26 +338,33 @@ export async function renderMaster(container, activeTab = 'items') {
     drawTable();
   }
 
-  // TAB 2: LOCATIONS
+  // ==========================================
+  // TAB 2: 3-LAYER LOCATIONS SETUP
+  // ==========================================
   else if (activeTab === 'locations') {
     panel.innerHTML = `
-      <div class="card p-4 space-y-3 max-w-4xl">
-        <div class="flex justify-between items-center">
-          <h3 class="font-bold text-sm">Warehouse & Bin Locations</h3>
-          ${canEdit ? `<button id="btn-add-loc" class="btn-primary text-xs"><i class="fa-solid fa-plus"></i> Add Location</button>` : ''}
+      <div class="flex flex-wrap gap-2 justify-between items-center mb-3">
+        <div class="flex flex-wrap gap-2">
+          ${canEdit ? `<button id="btn-add-loc" class="btn-primary text-xs"><i class="fa-solid fa-plus"></i> Add Location (L1 / L2 / L3)</button>` : ''}
+          <button id="btn-exp-loc" class="btn-secondary text-xs"><i class="fa-solid fa-file-excel text-emerald-600"></i> Export</button>
+          ${canEdit ? `<label class="btn-secondary text-xs cursor-pointer"><i class="fa-solid fa-file-import text-blue-600"></i> Import<input type="file" id="imp-loc" accept=".xlsx,.csv" class="hidden"></label>` : ''}
         </div>
+        <span class="text-xs text-slate-500">Layer 1 (Warehouse) → Layer 2 (Zone/Floor) → Layer 3 (Rack/Bin)</span>
+      </div>
+      <div class="card overflow-x-auto">
         <table class="w-full text-xs text-left">
           <thead class="bg-slate-50 border-b text-slate-600">
-            <tr><th class="p-2.5">Main Warehouse</th><th class="p-2.5">Sub Location / Rack</th><th class="p-2.5">Full Code</th><th class="p-2.5 text-right">Actions</th></tr>
+            <tr><th class="p-3">Layer</th><th class="p-3">Location Name</th><th class="p-3">Full 3-Layer Path</th><th class="p-3 text-right">Actions</th></tr>
           </thead>
           <tbody class="divide-y">
-            ${locations.map(l => `
+            ${locations.sort((a, b) => a.level - b.level || getLocationPath(a, locations).localeCompare(getLocationPath(b, locations))).map(l => `
               <tr class="hover:bg-slate-50">
-                <td class="p-2.5 font-bold">${l.main}</td>
-                <td class="p-2.5">${l.sub}</td>
-                <td class="p-2.5 font-mono text-blue-700">${l.main} - ${l.sub}</td>
-                <td class="p-2.5 text-right">
-                  ${canEdit ? `<button data-dl-loc="${l.id}" class="text-rose-600 font-semibold">Delete</button>` : '-'}
+                <td class="p-3"><span class="badge ${l.level === 1 ? 'bg-blue-100 text-blue-800' : l.level === 2 ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}">Layer ${l.level}</span></td>
+                <td class="p-3 font-bold">${l.name}</td>
+                <td class="p-3 font-mono text-slate-600">${getLocationPath(l, locations)}</td>
+                <td class="p-3 text-right space-x-2 whitespace-nowrap">
+                  ${canEdit ? `<button data-ed-loc="${l.id}" class="text-blue-600 font-semibold">Edit</button>` : ''}
+                  ${canEdit ? `<button data-dl-loc="${l.id}" class="text-rose-600">Delete</button>` : ''}
                 </td>
               </tr>
             `).join('')}
@@ -308,58 +372,118 @@ export async function renderMaster(container, activeTab = 'items') {
         </table>
       </div>
     `;
-    if (document.getElementById('btn-add-loc')) {
-      document.getElementById('btn-add-loc').onclick = () => {
-        const mains = [...new Set(locations.map(l => l.main).filter(Boolean))];
-        Utils.openModal('Add Warehouse Location', `
-          <form id="f-loc" class="space-y-3 text-xs">
-            <div>
-              <label class="font-semibold block mb-1">Main Warehouse *</label>
-              <input id="loc-main" list="loc-m-dl" class="input-field" placeholder="e.g. Warehouse A" required>
-              <datalist id="loc-m-dl">${mains.map(m => `<option value="${m}">`).join('')}</datalist>
-            </div>
-            <div><label class="font-semibold block mb-1">Sub Location / Shelf *</label><input id="loc-sub" class="input-field" placeholder="e.g. Rack-01" required></div>
-            <button type="submit" class="btn-primary w-full justify-center">Save Location</button>
-          </form>
-        `, 'sm');
-        document.getElementById('f-loc').onsubmit = async (e) => {
-          e.preventDefault();
-          const main = document.getElementById('loc-main').value.trim();
-          const sub = document.getElementById('loc-sub').value.trim();
-          await DB.save('locations', { main, sub, fullName: `${main} - ${sub}` });
-          Utils.closeModal();
-          Utils.toast('Location added!');
-          renderMaster(container, 'locations');
-        };
+
+    const openLocModal = (existing = null) => {
+      const l = existing || { name: '', level: 1, parentId: '' };
+      Utils.openModal(existing ? 'Edit Location' : 'Add 3-Layer Warehouse Location', `
+        <form id="f-loc" class="space-y-3 text-xs">
+          <div>
+            <label class="font-semibold block mb-1">Location Layer</label>
+            <select id="loc-lvl" class="input-field">
+              <option value="1" ${l.level === 1 ? 'selected' : ''}>Layer 1 — Main Warehouse / Branch</option>
+              <option value="2" ${l.level === 2 ? 'selected' : ''}>Layer 2 — Zone / Floor / Aisle (Under L1)</option>
+              <option value="3" ${l.level === 3 ? 'selected' : ''}>Layer 3 — Rack / Shelf / Bin (Under L2)</option>
+            </select>
+          </div>
+          <div id="loc-par-wrap" class="${l.level === 1 ? 'hidden' : ''}">
+            <label class="font-semibold block mb-1">Parent Location</label>
+            <select id="loc-par" class="input-field"></select>
+          </div>
+          <div><label class="font-semibold block mb-1">Location Name *</label><input id="loc-name" class="input-field" value="${l.name}" placeholder="e.g. Warehouse A / Zone 1 / Rack-B2" required></div>
+          <button type="submit" class="btn-primary w-full justify-center">Save Location</button>
+        </form>
+      `, 'md');
+
+      const fillParents = () => {
+        const lvl = Number(document.getElementById('loc-lvl').value);
+        const wrap = document.getElementById('loc-par-wrap');
+        const sel = document.getElementById('loc-par');
+        wrap.classList.toggle('hidden', lvl === 1);
+        if (lvl > 1) {
+          const parents = locations.filter(x => x.level === lvl - 1 && x.id !== l.id);
+          sel.innerHTML = parents.map(p => `<option value="${p.id}" ${p.id === l.parentId ? 'selected' : ''}>${getLocationPath(p, locations)}</option>`).join('');
+        }
       };
-    }
-    panel.querySelectorAll('[data-dl-loc]').forEach(b => b.onclick = async () => {
-      if (confirm('Delete this location?')) {
-        await DB.remove('locations', b.dataset.dlLoc);
+      document.getElementById('loc-lvl').onchange = fillParents;
+      fillParents();
+
+      document.getElementById('f-loc').onsubmit = async (e) => {
+        e.preventDefault();
+        const level = Number(document.getElementById('loc-lvl').value);
+        const parentId = level === 1 ? '' : document.getElementById('loc-par').value;
+        if (level > 1 && !parentId) return Utils.toast(`Create a Layer ${level - 1} location first`, 'error');
+        const name = document.getElementById('loc-name').value.trim();
+        const saved = await DB.save('locations', { ...l, name, level, parentId });
+        const fullName = getLocationPath(saved, [...locations.filter(x => x.id !== saved.id), saved]);
+        await DB.save('locations', { ...saved, fullName });
+        Utils.closeModal();
+        Utils.toast('Location saved!');
         renderMaster(container, 'locations');
-      }
+      };
+    };
+
+    if (document.getElementById('btn-add-loc')) document.getElementById('btn-add-loc').onclick = () => openLocModal();
+    document.getElementById('btn-exp-loc').onclick = () => ExcelTool.exportJSON(
+      locations.map(l => ({ ID: l.id, Layer: l.level, Name: l.name, FullPath: getLocationPath(l, locations) })),
+      `Locations_3Layer_${Utils.today()}.xlsx`,
+      'Locations'
+    );
+    if (document.getElementById('imp-loc')) {
+      document.getElementById('imp-loc').onchange = (e) => ExcelTool.importFile(e.target.files[0], async (rows) => {
+        let cur = [...locations];
+        const ensure = async (name, level, parentId) => {
+          let found = cur.find(x => x.level === level && x.parentId === parentId && x.name.toLowerCase() === name.toLowerCase());
+          if (!found) {
+            found = await DB.save('locations', { name, level, parentId });
+            cur.push(found);
+          }
+          return found;
+        };
+        for (const r of rows) {
+          if (r.Layer1) {
+            const l1 = await ensure(String(r.Layer1).trim(), 1, '');
+            if (r.Layer2) {
+              const l2 = await ensure(String(r.Layer2).trim(), 2, l1.id);
+              if (r.Layer3) await ensure(String(r.Layer3).trim(), 3, l2.id);
+            }
+          }
+        }
+        renderMaster(container, 'locations');
+      });
+    }
+    panel.querySelectorAll('[data-ed-loc]').forEach(b => b.onclick = () => openLocModal(locations.find(x => x.id === b.dataset.edLoc)));
+    panel.querySelectorAll('[data-dl-loc]').forEach(b => b.onclick = async () => {
+      if (confirm('Delete location?')) { await DB.remove('locations', b.dataset.dlLoc); renderMaster(container, 'locations'); }
     });
   }
 
-  // TAB 3: CATEGORIES
+  // ==========================================
+  // TAB 3: 3-LAYER PRODUCT CATEGORIES SETUP
+  // ==========================================
   else if (activeTab === 'categories') {
     panel.innerHTML = `
-      <div class="card p-4 space-y-3 max-w-4xl">
-        <div class="flex justify-between items-center">
-          <h3 class="font-bold text-sm">Product Categories & Sub-Categories</h3>
-          ${canEdit ? `<button id="btn-add-cat" class="btn-primary text-xs"><i class="fa-solid fa-plus"></i> Add Category</button>` : ''}
+      <div class="flex flex-wrap gap-2 justify-between items-center mb-3">
+        <div class="flex flex-wrap gap-2">
+          ${canEdit ? `<button id="btn-add-cat" class="btn-primary text-xs"><i class="fa-solid fa-plus"></i> Add Category (L1 / L2 / L3)</button>` : ''}
+          <button id="btn-exp-cat" class="btn-secondary text-xs"><i class="fa-solid fa-file-excel text-emerald-600"></i> Export</button>
+          ${canEdit ? `<label class="btn-secondary text-xs cursor-pointer"><i class="fa-solid fa-file-import text-blue-600"></i> Import<input type="file" id="imp-cat" accept=".xlsx,.csv" class="hidden"></label>` : ''}
         </div>
+        <span class="text-xs text-slate-500">Layer 1 (Main) → Layer 2 (Sub) → Layer 3 (Child)</span>
+      </div>
+      <div class="card overflow-x-auto">
         <table class="w-full text-xs text-left">
           <thead class="bg-slate-50 border-b text-slate-600">
-            <tr><th class="p-2.5">Main Category</th><th class="p-2.5">Sub-Category</th><th class="p-2.5 text-right">Actions</th></tr>
+            <tr><th class="p-3">Layer</th><th class="p-3">Category Name</th><th class="p-3">Full 3-Layer Path</th><th class="p-3 text-right">Actions</th></tr>
           </thead>
           <tbody class="divide-y">
-            ${categories.map(c => `
+            ${categories.sort((a, b) => a.level - b.level || getCategoryPath(a, categories).localeCompare(getCategoryPath(b, categories))).map(c => `
               <tr class="hover:bg-slate-50">
-                <td class="p-2.5 font-bold">${c.cat}</td>
-                <td class="p-2.5 text-slate-600">${c.subcat || '-'}</td>
-                <td class="p-2.5 text-right">
-                  ${canEdit ? `<button data-dl-cat="${c.id}" class="text-rose-600 font-semibold">Delete</button>` : '-'}
+                <td class="p-3"><span class="badge ${c.level === 1 ? 'bg-blue-100 text-blue-800' : c.level === 2 ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}">Layer ${c.level}</span></td>
+                <td class="p-3 font-bold">${c.name}</td>
+                <td class="p-3 text-slate-600">${getCategoryPath(c, categories)}</td>
+                <td class="p-3 text-right space-x-2 whitespace-nowrap">
+                  ${canEdit ? `<button data-ed-cat="${c.id}" class="text-blue-600 font-semibold">Edit</button>` : ''}
+                  ${canEdit ? `<button data-dl-cat="${c.id}" class="text-rose-600">Delete</button>` : ''}
                 </td>
               </tr>
             `).join('')}
@@ -367,39 +491,89 @@ export async function renderMaster(container, activeTab = 'items') {
         </table>
       </div>
     `;
-    if (document.getElementById('btn-add-cat')) {
-      document.getElementById('btn-add-cat').onclick = () => {
-        const cats = [...new Set(categories.map(c => c.cat).filter(Boolean))];
-        Utils.openModal('Add Category Pair', `
-          <form id="f-cat" class="space-y-3 text-xs">
-            <div>
-              <label class="font-semibold block mb-1">Category *</label>
-              <input id="c-main" list="c-m-dl" class="input-field" placeholder="e.g. Battery" required>
-              <datalist id="c-m-dl">${cats.map(c => `<option value="${c}">`).join('')}</datalist>
-            </div>
-            <div><label class="font-semibold block mb-1">Sub-Category (Optional)</label><input id="c-sub" class="input-field" placeholder="e.g. Din"></div>
-            <button type="submit" class="btn-primary w-full justify-center">Save Category</button>
-          </form>
-        `, 'sm');
-        document.getElementById('f-cat').onsubmit = async (e) => {
-          e.preventDefault();
-          await DB.save('categories', {
-            cat: document.getElementById('c-main').value.trim(),
-            subcat: document.getElementById('c-sub').value.trim()
-          });
-          Utils.closeModal();
-          Utils.toast('Category saved!');
-          renderMaster(container, 'categories');
-        };
+
+    const openCatModal = (existing = null) => {
+      const c = existing || { name: '', level: 1, parentId: '' };
+      Utils.openModal(existing ? 'Edit Category' : 'Add 3-Layer Product Category', `
+        <form id="f-cat" class="space-y-3 text-xs">
+          <div>
+            <label class="font-semibold block mb-1">Category Layer</label>
+            <select id="cat-lvl" class="input-field">
+              <option value="1" ${c.level === 1 ? 'selected' : ''}>Layer 1 — Main Category</option>
+              <option value="2" ${c.level === 2 ? 'selected' : ''}>Layer 2 — Sub Category (Under L1)</option>
+              <option value="3" ${c.level === 3 ? 'selected' : ''}>Layer 3 — Child Category (Under L2)</option>
+            </select>
+          </div>
+          <div id="cat-par-wrap" class="${c.level === 1 ? 'hidden' : ''}">
+            <label class="font-semibold block mb-1">Parent Category</label>
+            <select id="cat-par" class="input-field"></select>
+          </div>
+          <div><label class="font-semibold block mb-1">Category Name *</label><input id="cat-name" class="input-field" value="${c.name}" required></div>
+          <button type="submit" class="btn-primary w-full justify-center">Save Category</button>
+        </form>
+      `, 'md');
+
+      const fillParents = () => {
+        const lvl = Number(document.getElementById('cat-lvl').value);
+        const wrap = document.getElementById('cat-par-wrap');
+        const sel = document.getElementById('cat-par');
+        wrap.classList.toggle('hidden', lvl === 1);
+        if (lvl > 1) {
+          const parents = categories.filter(x => x.level === lvl - 1 && x.id !== c.id);
+          sel.innerHTML = parents.map(p => `<option value="${p.id}" ${p.id === c.parentId ? 'selected' : ''}>${getCategoryPath(p, categories)}</option>`).join('');
+        }
       };
-    }
-    panel.querySelectorAll('[data-dl-cat]').forEach(b => b.onclick = async () => {
-      if (confirm('Delete category?')) {
-        await DB.remove('categories', b.dataset.dlCat);
+      document.getElementById('cat-lvl').onchange = fillParents;
+      fillParents();
+
+      document.getElementById('f-cat').onsubmit = async (e) => {
+        e.preventDefault();
+        const level = Number(document.getElementById('cat-lvl').value);
+        const parentId = level === 1 ? '' : document.getElementById('cat-par').value;
+        if (level > 1 && !parentId) return Utils.toast(`Create a Layer ${level - 1} category first`, 'error');
+        const name = document.getElementById('cat-name').value.trim();
+        await DB.save('categories', { ...c, name, cat: name, level, parentId });
+        Utils.closeModal();
+        Utils.toast('Category saved!');
         renderMaster(container, 'categories');
-      }
+      };
+    };
+
+    if (document.getElementById('btn-add-cat')) document.getElementById('btn-add-cat').onclick = () => openCatModal();
+    document.getElementById('btn-exp-cat').onclick = () => ExcelTool.exportJSON(
+      categories.map(c => ({ ID: c.id, Layer: c.level, Name: c.name, Path: getCategoryPath(c, categories) })),
+      `Categories_3Layer_${Utils.today()}.xlsx`,
+      'Categories'
+    );
+    if (document.getElementById('imp-cat')) {
+      document.getElementById('imp-cat').onchange = (e) => ExcelTool.importFile(e.target.files[0], async (rows) => {
+        let cur = [...categories];
+        const ensure = async (name, level, parentId) => {
+          let found = cur.find(x => x.level === level && x.parentId === parentId && x.name.toLowerCase() === name.toLowerCase());
+          if (!found) {
+            found = await DB.save('categories', { name, cat: name, level, parentId });
+            cur.push(found);
+          }
+          return found;
+        };
+        for (const r of rows) {
+          if (r.Layer1) {
+            const l1 = await ensure(String(r.Layer1).trim(), 1, '');
+            if (r.Layer2) {
+              const l2 = await ensure(String(r.Layer2).trim(), 2, l1.id);
+              if (r.Layer3) await ensure(String(r.Layer3).trim(), 3, l2.id);
+            }
+          }
+        }
+        renderMaster(container, 'categories');
+      });
+    }
+    panel.querySelectorAll('[data-ed-cat]').forEach(b => b.onclick = () => openCatModal(categories.find(x => x.id === b.dataset.edCat)));
+    panel.querySelectorAll('[data-dl-cat]').forEach(b => b.onclick = async () => {
+      if (confirm('Delete category?')) { await DB.remove('categories', b.dataset.dlCat); renderMaster(container, 'categories'); }
     });
   }
 
   Utils.enableTableSort(panel);
 }
+/* === END OF js/modules/master.js (ကုတ်အဆုံး) === */
