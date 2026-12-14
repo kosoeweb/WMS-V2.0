@@ -10,62 +10,55 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.2">
+  <link rel="stylesheet" href="css/style.css?v=3.3">
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- MODERN ENTERPRISE LOGIN SCREEN -->
-  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 relative overflow-hidden">
-    <div class="absolute -top-24 -left-24 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none"></div>
-
-    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md space-y-6 border border-slate-200/80 relative z-10">
-      <div class="text-center space-y-2.5">
-        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-800 text-white flex items-center justify-center mx-auto shadow-lg shadow-blue-600/30">
-          <img data-brand-logo src="" class="h-12 w-12 rounded-xl object-contain bg-white p-1 hidden">
-          <i id="login-default-icon" class="fa-solid fa-warehouse text-2xl"></i>
+  <!-- CLEAN CRISP LOGIN SCREEN (NO OVERLAPPING SHADOWS) -->
+  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-900">
+    <div class="bg-white rounded-2xl shadow-lg p-7 w-full max-w-sm space-y-5 border border-slate-200">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-xl bg-blue-600 text-white flex items-center justify-center mx-auto">
+          <img data-brand-logo src="" class="brand-logo-login hidden">
+          <i id="login-default-icon" class="fa-solid fa-warehouse text-xl"></i>
         </div>
         <div>
-          <h1 data-brand-name class="text-xl font-extrabold text-slate-900 tracking-tight">Warehouse Management System</h1>
-          <p class="text-xs text-slate-500 mt-1">Sign in to manage inventory, transfers &amp; live analytics</p>
+          <h1 data-brand-name class="text-lg font-extrabold text-slate-900">Warehouse Management System</h1>
+          <p class="text-xs text-slate-500">Sign in to your workspace</p>
         </div>
       </div>
 
-      <form id="f-login" class="space-y-4">
+      <form id="f-login" class="space-y-3.5">
         <div>
-          <label class="text-xs font-bold text-slate-700 block mb-1.5">Email Address</label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
-              <i class="fa-solid fa-envelope text-xs"></i>
-            </span>
-            <input id="login-email" type="email" class="input-field !pl-9" placeholder="admin@company.com" required>
+          <label class="text-xs font-bold text-slate-700 block mb-1">Email Address</label>
+          <div class="login-input-wrap">
+            <span class="icon-box"><i class="fa-solid fa-envelope"></i></span>
+            <input id="login-email" type="email" placeholder="admin@company.com" required>
           </div>
         </div>
 
         <div>
-          <label class="text-xs font-bold text-slate-700 block mb-1.5">Password</label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
-              <i class="fa-solid fa-lock text-xs"></i>
-            </span>
-            <input id="login-pw" type="password" class="input-field !pl-9 !pr-10" placeholder="••••••••" required>
-            <button type="button" id="toggle-pw-vis" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700">
+          <label class="text-xs font-bold text-slate-700 block mb-1">Password</label>
+          <div class="login-input-wrap">
+            <span class="icon-box"><i class="fa-solid fa-lock"></i></span>
+            <input id="login-pw" type="password" placeholder="••••••••" required>
+            <button type="button" id="toggle-pw-vis" class="px-3 text-slate-400 hover:text-slate-700">
               <i class="fa-solid fa-eye text-xs"></i>
             </button>
           </div>
         </div>
 
-        <button type="submit" id="btn-login" class="btn-primary w-full py-3 text-sm mt-2">
-          <i class="fa-solid fa-right-to-bracket"></i> Sign In to Workspace
+        <button type="submit" id="btn-login" class="btn-primary w-full py-2.5 text-sm">
+          Sign In
         </button>
       </form>
 
-      <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-        <a href="checker.html" class="inline-flex items-center gap-1.5 text-blue-600 font-semibold hover:text-blue-800 transition">
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+        <a href="checker.html" class="inline-flex items-center gap-1.5 text-blue-600 font-semibold hover:underline">
           <i class="fa-solid fa-qrcode"></i> Quick Stock Checker
         </a>
-        <a href="migrate.html" class="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-700 transition">
-          <i class="fa-solid fa-database"></i> Data Migration
+        <a href="migrate.html" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-800">
+          <i class="fa-solid fa-database"></i> Migration
         </a>
       </div>
     </div>
@@ -73,71 +66,80 @@
 
   <!-- MAIN WORKSPACE APP -->
   <div id="app-shell" class="hidden flex-1 flex flex-col lg:flex-row">
-    <!-- Desktop Sidebar -->
-    <aside class="hidden lg:flex lg:w-64 lg:flex-col bg-slate-950 text-white p-4 shrink-0 border-r border-slate-800">
-      <div class="flex items-center gap-3 pb-4 mb-5 border-b border-slate-800/80">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-700 flex items-center justify-center shrink-0 shadow-md">
-          <img data-brand-logo src="" class="w-9 h-9 rounded-lg bg-white p-0.5 object-contain hidden">
-          <i class="fa-solid fa-cubes-stacked text-white text-base"></i>
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-slate-900/50 z-40 lg:hidden"></div>
+
+    <!-- Accordion Collapsible Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 -translate-x-full lg:translate-x-0 lg:static bg-slate-900 text-white flex flex-col shrink-0 transition-transform duration-200 border-r border-slate-800">
+      <!-- Brand Header + Minimize Button -->
+      <div class="sb-brand-row p-3.5 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="sidebar-logo-wrap" class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 overflow-hidden">
+            <img data-brand-logo src="" class="brand-logo-sidebar hidden">
+            <i id="sidebar-default-icon" class="fa-solid fa-cubes-stacked text-white text-sm"></i>
+          </div>
+          <div class="sb-hide-mini min-w-0">
+            <div data-brand-name class="font-extrabold text-xs text-white truncate">SmartWMS v3.0</div>
+            <div class="text-[10px] text-blue-400">Warehouse Suite</div>
+          </div>
         </div>
-        <div class="min-w-0">
-          <div data-brand-name class="font-extrabold text-sm text-white truncate">SmartWMS v3.0</div>
-          <div class="text-[11px] text-blue-400 font-medium">Enterprise Cloud Suite</div>
-        </div>
+        <button id="btn-minimize-sidebar" type="button" class="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Minimize / Expand Sidebar">
+          <i id="minimize-icon" class="fa-solid fa-angles-left"></i>
+        </button>
       </div>
 
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Main Menu</div>
-      <nav id="sidebar-nav" class="space-y-1.5 flex-1"></nav>
+      <!-- Accordion Menu Container -->
+      <nav id="sidebar-nav" class="p-2.5 space-y-1.5 flex-1 overflow-y-auto"></nav>
 
-      <div class="pt-4 border-t border-slate-800/80 space-y-1.5 text-xs">
-        <a href="checker.html" target="_blank" class="nav-item !text-emerald-400 hover:!bg-emerald-950/50">
-          <i class="fa-solid fa-qrcode w-4"></i> Quick Stock Checker
+      <!-- Bottom Quick Links -->
+      <div class="p-2.5 border-t border-slate-800 space-y-1 text-xs">
+        <a href="checker.html" target="_blank" data-route="checker_ext" class="submenu-item !text-emerald-400 hover:!bg-emerald-950/50">
+          <i class="fa-solid fa-qrcode w-4 text-center shrink-0"></i>
+          <span class="sb-hide-mini">Quick Stock Checker</span>
         </a>
-        <button id="btn-logout" class="nav-item w-full !text-rose-400 hover:!bg-rose-950/50">
-          <i class="fa-solid fa-power-off w-4"></i> <span data-i18n="logout">Logout</span>
+        <button id="btn-logout" type="button" data-route="logout_ext" class="submenu-item !text-rose-400 hover:!bg-rose-950/50">
+          <i class="fa-solid fa-power-off w-4 text-center shrink-0"></i>
+          <span class="sb-hide-mini" data-i18n="logout">Logout</span>
         </button>
       </div>
     </aside>
 
     <!-- Main Content Area -->
-    <div class="flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
+    <div class="flex-1 flex flex-col min-w-0">
       <!-- Top Header -->
-      <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-3 sticky top-0 z-30">
-        <div class="flex items-center gap-3">
-          <img data-brand-logo src="" class="w-8 h-8 rounded-lg object-contain lg:hidden hidden">
-          <div>
-            <h2 id="page-heading" class="font-extrabold text-base md:text-lg text-slate-900 leading-tight">BI Dashboard</h2>
-            <p class="text-[11px] text-slate-400 hidden sm:block">Real-time inventory control &amp; warehouse operations</p>
+      <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex justify-between items-center gap-2 sticky top-0 z-30">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-open-mob-menu" type="button" class="lg:hidden btn-secondary !px-2.5 !py-1.5">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="page-heading" class="font-extrabold text-sm md:text-base text-slate-900 truncate">BI Dashboard</h2>
+            <div id="page-breadcrumb" class="text-[11px] text-slate-400 hidden sm:block">Dashboard &amp; Report › BI Dashboard</div>
           </div>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <button id="btn-lang-toggle" class="btn-secondary !py-1.5 !px-3 !text-xs" title="Switch Language">
-            <i class="fa-solid fa-language text-indigo-600"></i> <span id="lang-label">EN</span>
+        <div class="flex items-center gap-2">
+          <!-- Shows EN when Burmese is active, and မြန်မာ when English is active -->
+          <button id="btn-lang-toggle" type="button" class="btn-secondary !py-1.5 !px-2.5 !text-xs" title="Switch Language">
+            <i class="fa-solid fa-language text-blue-600"></i> <span id="lang-label">မြန်မာ</span>
           </button>
-          <button id="btn-sync-cloud" class="btn-secondary !py-1.5 !px-3 !text-xs" title="Force Sync from Firebase">
+
+          <button id="btn-sync-cloud" type="button" class="btn-secondary !py-1.5 !px-2.5 !text-xs" title="Sync Cloud">
             <i class="fa-solid fa-rotate text-emerald-600"></i> <span class="hidden sm:inline" data-i18n="sync_cloud">Sync Cloud</span>
           </button>
 
-          <div class="flex items-center gap-2.5 pl-3 ml-1 border-l border-slate-200">
-            <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-extrabold text-xs flex items-center justify-center uppercase" id="user-avatar-initials">U</div>
-            <div class="text-left hidden sm:block leading-tight">
+          <div class="flex items-center gap-2 pl-2.5 ml-0.5 border-l border-slate-200">
+            <div class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center uppercase" id="user-avatar-initials">U</div>
+            <div class="text-left hidden md:block leading-tight">
               <div id="user-name-lbl" class="text-xs font-bold text-slate-800">-</div>
               <div id="user-role-lbl" class="text-[10px] font-bold text-blue-600 uppercase">-</div>
             </div>
           </div>
-
-          <button id="btn-logout-mob" class="lg:hidden btn-secondary !py-1.5 !px-2.5 !text-rose-600">
-            <i class="fa-solid fa-power-off"></i>
-          </button>
         </div>
       </header>
 
-      <main id="main-container" class="p-4 md:p-6 flex-1 max-w-7xl w-full mx-auto"></main>
+      <main id="main-container" class="p-4 md:p-5 flex-1 max-w-7xl w-full mx-auto"></main>
     </div>
-
-    <!-- Mobile Bottom Navigation -->
-    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-950 text-white flex justify-around py-2 z-40 border-t border-slate-800 text-[11px]"></nav>
   </div>
 
   <script type="module">
@@ -151,54 +153,180 @@
     import { renderReports } from './js/modules/reports.js';
     import { renderSettings } from './js/modules/settings.js';
 
-    let currentRoute = 'dashboard';
+    let currentRoute = 'bi_dashboard';
+    let openGroupId = 'grp_dash_rep';
+    let isSidebarMinimized = localStorage.getItem('smartwms_sb_mini') === '1';
 
-    const ROUTES = [
-      { id: 'dashboard', key: 'nav_dashboard', icon: 'fa-chart-pie', perm: 'dashboard' },
-      { id: 'transactions', key: 'nav_transactions', icon: 'fa-right-left', perm: 'transactions' },
-      { id: 'master', key: 'nav_master', icon: 'fa-boxes-stacked', perm: 'master' },
-      { id: 'reports', key: 'nav_reports', icon: 'fa-file-lines', perm: 'reports' },
-      { id: 'settings', key: 'nav_settings', icon: 'fa-gear', perm: 'settings' }
+    const MENU_GROUPS = [
+      {
+        id: 'grp_dash_rep',
+        key: 'grp_dash_rep',
+        icon: 'fa-chart-pie',
+        perm: 'dashboard',
+        items: [
+          { id: 'bi_dashboard', key: 'nav_bi_dashboard', icon: 'fa-gauge-high', perm: 'dashboard' },
+          { id: 'reports', key: 'nav_reports', icon: 'fa-file-lines', perm: 'reports' }
+        ]
+      },
+      {
+        id: 'grp_txn',
+        key: 'grp_txn',
+        icon: 'fa-right-left',
+        perm: 'transactions',
+        items: [
+          { id: 'txn_in', key: 'nav_txn_in', icon: 'fa-circle-plus', perm: 'transactions' },
+          { id: 'txn_out', key: 'nav_txn_out', icon: 'fa-circle-minus', perm: 'transactions' },
+          { id: 'txn_transfer', key: 'nav_txn_transfer', icon: 'fa-truck-arrow-right', perm: 'transactions' }
+        ]
+      },
+      {
+        id: 'grp_master',
+        key: 'grp_master',
+        icon: 'fa-boxes-stacked',
+        perm: 'master',
+        items: [
+          { id: 'master_items', key: 'nav_master_items', icon: 'fa-box-open', perm: 'master' },
+          { id: 'master_locations', key: 'nav_master_locations', icon: 'fa-warehouse', perm: 'master' },
+          { id: 'master_categories', key: 'nav_master_categories', icon: 'fa-sitemap', perm: 'master' }
+        ]
+      },
+      {
+        id: 'grp_settings',
+        key: 'grp_settings',
+        icon: 'fa-gear',
+        perm: 'settings',
+        items: [
+          { id: 'set_company', key: 'set_company', icon: 'fa-building', perm: 'settings' },
+          { id: 'set_users', key: 'set_users', icon: 'fa-user-shield', perm: 'settings' },
+          { id: 'set_telegram', key: 'set_telegram', icon: 'fa-paper-plane', perm: 'settings' },
+          { id: 'set_print', key: 'set_print', icon: 'fa-print', perm: 'settings' },
+          { id: 'set_activity', key: 'set_activity', icon: 'fa-clock-rotate-left', perm: 'settings' },
+          { id: 'set_backup', key: 'set_backup', icon: 'fa-database', perm: 'settings' }
+        ]
+      }
     ];
+
+    function closeMobileDrawer() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+
+    function openMobileDrawer() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.remove('hidden');
+    }
+
+    function applySidebarMinimizeState() {
+      const sb = document.getElementById('sidebar');
+      const icon = document.getElementById('minimize-icon');
+      sb.classList.toggle('sidebar-minimized', isSidebarMinimized);
+      icon.className = isSidebarMinimized ? 'fa-solid fa-angles-right' : 'fa-solid fa-angles-left';
+    }
+
+    function updateLangButtonLabel() {
+      // မြန်မာလို ပြနေရင် EN ဖြစ်ရမယ်၊ English ပြနေရင် မြန်မာ ဖြစ်ရမယ်
+      const cur = i18n.getLang();
+      document.getElementById('lang-label').textContent = cur === 'my' ? 'EN' : 'မြန်မာ';
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      const visibleGroups = MENU_GROUPS.map(g => ({
+        ...g,
+        items: g.items.filter(it => Auth.can(it.perm))
+      })).filter(g => g.items.length > 0);
+
+      nav.innerHTML = visibleGroups.map(grp => {
+        const isOpen = openGroupId === grp.id;
+        return `
+          <div class="space-y-1">
+            <button type="button" data-grp-toggle="${grp.id}" class="menu-group-btn ${isOpen ? 'group-open' : ''}" title="${i18n.t(grp.key)}">
+              <span class="flex items-center gap-2.5 min-w-0">
+                <i class="fa-solid ${grp.icon} w-4 text-center shrink-0"></i>
+                <span class="sb-hide-mini truncate">${i18n.t(grp.key)}</span>
+              </span>
+              <i class="fa-solid fa-chevron-down text-[10px] sb-hide-mini transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}"></i>
+            </button>
+
+            <div data-grp-body="${grp.id}" class="${isOpen ? '' : 'hidden'} ml-3 pl-2.5 border-l border-slate-700/80 space-y-0.5">
+              ${grp.items.map(sub => `
+                <button type="button" data-route="${sub.id}" class="submenu-item ${currentRoute === sub.id ? 'active' : ''}" title="${i18n.t(sub.key)}">
+                  <i class="fa-solid ${sub.icon} w-3.5 text-center shrink-0"></i>
+                  <span class="sb-hide-mini truncate">${i18n.t(sub.key)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Main Menu Accordion Toggle: တစ်ခုဖွင့်ရင် ကျန်တာ အကုန်ပြန်ပိတ်မည်
+      nav.querySelectorAll('[data-grp-toggle]').forEach(btn => {
+        btn.onclick = () => {
+          const clickedId = btn.dataset.grpToggle;
+          if (isSidebarMinimized) {
+            isSidebarMinimized = false;
+            localStorage.setItem('smartwms_sb_mini', '0');
+            applySidebarMinimizeState();
+            openGroupId = clickedId;
+          } else {
+            openGroupId = (openGroupId === clickedId) ? '' : clickedId;
+          }
+          renderSidebar();
+        };
+      });
+
+      // Sub Menu Click
+      nav.querySelectorAll('[data-route]').forEach(btn => {
+        btn.onclick = () => {
+          closeMobileDrawer();
+          navigate(btn.dataset.route);
+        };
+      });
+
+      applySidebarMinimizeState();
+      updateLangButtonLabel();
+    }
 
     function navigate(routeId) {
       currentRoute = routeId;
+
+      // Auto-collapse other main menus and keep only the active route's main menu open
+      const parentGrp = MENU_GROUPS.find(g => g.items.some(i => i.id === routeId));
+      if (parentGrp) {
+        openGroupId = parentGrp.id;
+        const subObj = parentGrp.items.find(i => i.id === routeId);
+        document.getElementById('page-heading').textContent = i18n.t(subObj.key);
+        document.getElementById('page-breadcrumb').textContent = `${i18n.t(parentGrp.key)} › ${i18n.t(subObj.key)}`;
+      }
+
+      renderSidebar();
+
       const container = document.getElementById('main-container');
-      const rObj = ROUTES.find(r => r.id === routeId) || ROUTES[0];
-      document.getElementById('page-heading').textContent = i18n.t(rObj.key);
-
-      document.querySelectorAll('[data-route]').forEach(el => {
-        el.classList.toggle('active', el.dataset.route === routeId);
-      });
-
-      if (routeId === 'dashboard') renderDashboard(container, navigate);
-      else if (routeId === 'transactions') renderTransactions(container);
-      else if (routeId === 'master') renderMaster(container);
+      if (routeId === 'bi_dashboard') renderDashboard(container, navigate);
       else if (routeId === 'reports') renderReports(container);
-      else if (routeId === 'settings') renderSettings(container);
+      else if (routeId === 'txn_in') renderTransactions(container, 'IN');
+      else if (routeId === 'txn_out') renderTransactions(container, 'OUT');
+      else if (routeId === 'txn_transfer') renderTransactions(container, 'TRANSFER');
+      else if (routeId === 'master_items') renderMaster(container, 'items');
+      else if (routeId === 'master_locations') renderMaster(container, 'locations');
+      else if (routeId === 'master_categories') renderMaster(container, 'categories');
+      else if (routeId === 'set_company') renderSettings(container, 'company');
+      else if (routeId === 'set_users') renderSettings(container, 'users');
+      else if (routeId === 'set_telegram') renderSettings(container, 'telegram');
+      else if (routeId === 'set_print') renderSettings(container, 'print');
+      else if (routeId === 'set_activity') renderSettings(container, 'activity');
+      else if (routeId === 'set_backup') renderSettings(container, 'backup');
     }
 
-    function renderNavs() {
-      const allowed = ROUTES.filter(r => Auth.can(r.perm));
-      document.getElementById('sidebar-nav').innerHTML = allowed.map(r => `
-        <div data-route="${r.id}" class="nav-item ${currentRoute === r.id ? 'active' : ''}">
-          <i class="fa-solid ${r.icon} w-4 text-center"></i>
-          <span>${i18n.t(r.key)}</span>
-        </div>
-      `).join('');
+    document.getElementById('btn-minimize-sidebar').onclick = () => {
+      isSidebarMinimized = !isSidebarMinimized;
+      localStorage.setItem('smartwms_sb_mini', isSidebarMinimized ? '1' : '0');
+      applySidebarMinimizeState();
+    };
 
-      document.getElementById('mobile-nav').innerHTML = allowed.map(r => `
-        <button data-route="${r.id}" class="flex flex-col items-center gap-0.5 px-2 ${currentRoute === r.id ? 'text-blue-400 font-bold' : 'text-slate-400'}">
-          <i class="fa-solid ${r.icon} text-sm"></i>
-          <span>${i18n.t(r.key).split(' ')[0]}</span>
-        </button>
-      `).join('');
-
-      document.querySelectorAll('[data-route]').forEach(el => {
-        el.onclick = () => navigate(el.dataset.route);
-      });
-      document.getElementById('lang-label').textContent = i18n.getLang().toUpperCase();
-    }
+    document.getElementById('btn-open-mob-menu').onclick = openMobileDrawer;
+    document.getElementById('sidebar-backdrop').onclick = closeMobileDrawer;
 
     document.getElementById('toggle-pw-vis').onclick = () => {
       const inp = document.getElementById('login-pw');
@@ -211,7 +339,10 @@
       const cachedBrand = JSON.parse(localStorage.getItem('smartwms_brand_cache') || 'null');
       if (cachedBrand) {
         Utils.applyBrandIdentity(cachedBrand);
-        if (cachedBrand.logoUrl) document.getElementById('login-default-icon')?.classList.add('hidden');
+        if (cachedBrand.logoUrl) {
+          document.getElementById('login-default-icon')?.classList.add('hidden');
+          document.getElementById('sidebar-default-icon')?.classList.add('hidden');
+        }
       }
     } catch (_) {}
 
@@ -230,33 +361,33 @@
       document.getElementById('user-avatar-initials').textContent = displayName.slice(0, 2).toUpperCase();
 
       const settingsList = await DB.getAll('settings').catch(() => []);
-      if (settingsList[0]) Utils.applyBrandIdentity(settingsList[0]);
+      if (settingsList[0]) {
+        Utils.applyBrandIdentity(settingsList[0]);
+        if (settingsList[0].logoUrl) document.getElementById('sidebar-default-icon')?.classList.add('hidden');
+      }
 
-      renderNavs();
-      const firstRoute = ROUTES.find(r => Auth.can(r.perm))?.id || 'dashboard';
-      navigate(firstRoute);
+      const firstSub = MENU_GROUPS.flatMap(g => g.items).find(i => Auth.can(i.perm))?.id || 'bi_dashboard';
+      navigate(firstSub);
     });
 
     document.getElementById('f-login').onsubmit = async (e) => {
       e.preventDefault();
       const btn = document.getElementById('btn-login');
       btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Signing in...`;
+      btn.textContent = 'Signing in...';
       try {
         await Auth.login(document.getElementById('login-email').value.trim(), document.getElementById('login-pw').value);
       } catch (err) {
         Utils.toast('Login failed: ' + err.message, 'error');
         btn.disabled = false;
-        btn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Sign In to Workspace`;
+        btn.textContent = 'Sign In';
       }
     };
 
     document.getElementById('btn-logout').onclick = () => Auth.logout();
-    document.getElementById('btn-logout-mob').onclick = () => Auth.logout();
 
     document.getElementById('btn-lang-toggle').onclick = () => {
       i18n.setLang(i18n.getLang() === 'en' ? 'my' : 'en');
-      renderNavs();
       navigate(currentRoute);
     };
 
