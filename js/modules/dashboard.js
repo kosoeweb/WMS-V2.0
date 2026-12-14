@@ -1,3 +1,4 @@
+/* === START OF js/modules/dashboard.js (ကုတ်အစ) === */
 import { DB } from '../core/db.js';
 import { i18n } from '../core/i18n.js';
 
@@ -14,22 +15,19 @@ export async function renderDashboard(container, onNavigate) {
   const activeItems = items.filter(i => i.status !== 'Inactive');
   const activeMap = new Map(activeItems.map(i => [i.code.toUpperCase(), i]));
 
-  // Compute stock balances per item & location
   const itemBalances = {};
   const locBalances = {};
   let totalStockUnits = 0;
 
-  // Today IN / OUT
   const todayISO = new Date().toISOString().slice(0, 10);
   const todayGB = new Date().toLocaleDateString('en-GB');
   let todayIn = 0;
   let todayOut = 0;
 
-  // 14-day movement trend map
   const trendMap = {};
   for (let d = 13; d >= 0; d--) {
     const dt = new Date(Date.now() - d * 86400000);
-    const key = dt.toLocaleDateString('en-GB').slice(0, 5); // DD/MM
+    const key = dt.toLocaleDateString('en-GB').slice(0, 5);
     trendMap[key] = { in: 0, out: 0 };
   }
 
@@ -62,7 +60,6 @@ export async function renderDashboard(container, onNavigate) {
     }
   });
 
-  // Low stock alerts
   const lowStockList = activeItems
     .map(it => ({
       ...it,
@@ -76,27 +73,27 @@ export async function renderDashboard(container, onNavigate) {
     <div class="space-y-5">
       <!-- KPI Cards -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div class="card p-4 border-l-4 border-blue-600">
+        <div class="kpi-card interactive border-l-4 border-l-blue-600" id="kpi-items">
           <div class="text-xs font-semibold text-slate-500">${i18n.t('kpi_total_items')}</div>
           <div class="text-2xl font-extrabold text-slate-800 mt-1">${activeItems.length.toLocaleString()}</div>
-          <div class="text-[11px] text-blue-600 mt-1 font-medium">${locations.length} Locations configured</div>
+          <div class="text-[11px] text-blue-600 mt-1 font-medium">${locations.length} Location Nodes</div>
         </div>
-        <div class="card p-4 border-l-4 border-indigo-600">
+        <div class="kpi-card interactive border-l-4 border-l-indigo-600" id="kpi-stock">
           <div class="text-xs font-semibold text-slate-500">${i18n.t('kpi_total_stock')}</div>
           <div class="text-2xl font-extrabold text-indigo-700 mt-1">${totalStockUnits.toLocaleString()}</div>
           <div class="text-[11px] text-slate-400 mt-1">Across all warehouses</div>
         </div>
-        <div class="card p-4 border-l-4 border-emerald-600">
+        <div class="kpi-card interactive border-l-4 border-l-emerald-600" id="kpi-in">
           <div class="text-xs font-semibold text-slate-500">${i18n.t('kpi_today_in')}</div>
           <div class="text-2xl font-extrabold text-emerald-600 mt-1">+${todayIn.toLocaleString()}</div>
           <div class="text-[11px] text-slate-400 mt-1">Received units today</div>
         </div>
-        <div class="card p-4 border-l-4 border-rose-600">
+        <div class="kpi-card interactive border-l-4 border-l-rose-600" id="kpi-out">
           <div class="text-xs font-semibold text-slate-500">${i18n.t('kpi_today_out')}</div>
           <div class="text-2xl font-extrabold text-rose-600 mt-1">-${todayOut.toLocaleString()}</div>
           <div class="text-[11px] text-slate-400 mt-1">Issued units today</div>
         </div>
-        <div class="card p-4 border-l-4 border-amber-500 col-span-2 lg:col-span-1">
+        <div class="kpi-card interactive border-l-4 border-l-amber-500 col-span-2 lg:col-span-1" id="kpi-low">
           <div class="text-xs font-semibold text-slate-500">${i18n.t('kpi_low_stock')}</div>
           <div class="text-2xl font-extrabold text-amber-600 mt-1">${lowStockList.length}</div>
           <div class="text-[11px] text-amber-700 mt-1 font-medium">Items at/below Min Stock</div>
@@ -108,7 +105,7 @@ export async function renderDashboard(container, onNavigate) {
         <div class="card p-4 lg:col-span-2">
           <div class="flex justify-between items-center mb-3">
             <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-chart-column text-blue-600 mr-1.5"></i>14-Day Stock IN vs OUT Movement</h3>
-            <button id="dash-new-txn" class="btn-primary text-xs py-1.5"><i class="fa-solid fa-plus"></i> New Stock Entry</button>
+            <button id="dash-new-txn" class="btn-primary text-xs"><i class="fa-solid fa-plus"></i> New Stock IN</button>
           </div>
           <div class="h-64"><canvas id="bi-trend-chart"></canvas></div>
         </div>
@@ -148,7 +145,7 @@ export async function renderDashboard(container, onNavigate) {
         <div class="card p-4">
           <div class="flex justify-between items-center mb-3">
             <h3 class="font-bold text-sm text-slate-800"><i class="fa-solid fa-clock-rotate-left text-blue-600 mr-1.5"></i>Latest Warehouse Movements</h3>
-            <button id="dash-view-rep" class="text-xs font-semibold text-blue-600 hover:underline">Full Ledger →</button>
+            <button id="dash-view-rep" class="text-xs font-semibold text-blue-600 hover:underline">Full Reports →</button>
           </div>
           <div class="overflow-x-auto max-h-64">
             <table class="w-full text-xs text-left">
@@ -173,7 +170,12 @@ export async function renderDashboard(container, onNavigate) {
     </div>
   `;
 
-  document.getElementById('dash-new-txn').onclick = () => onNavigate('transactions');
+  document.getElementById('kpi-items').onclick = () => onNavigate('master_items');
+  document.getElementById('kpi-stock').onclick = () => onNavigate('reports');
+  document.getElementById('kpi-in').onclick = () => onNavigate('txn_in');
+  document.getElementById('kpi-out').onclick = () => onNavigate('txn_out');
+  document.getElementById('kpi-low').onclick = () => onNavigate('reports');
+  document.getElementById('dash-new-txn').onclick = () => onNavigate('txn_in');
   document.getElementById('dash-view-rep').onclick = () => onNavigate('reports');
 
   if (window.Chart) {
@@ -206,3 +208,4 @@ export async function renderDashboard(container, onNavigate) {
     });
   }
 }
+/* === END OF js/modules/dashboard.js (ကုတ်အဆုံး) === */
