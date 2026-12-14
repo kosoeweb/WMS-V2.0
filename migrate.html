@@ -1,12 +1,14 @@
+<!-- === START OF migrate.html (ကုတ်အစ) === -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Supabase → Firebase WMS Data Migration Tool</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/style.css?v=3.2">
 </head>
 <body class="bg-slate-100 p-4 md:p-8">
 
@@ -29,8 +31,8 @@
 
     <div class="flex flex-wrap gap-3">
       <button id="btn-fetch-sb" class="btn-primary text-xs"><i class="fa-solid fa-cloud-arrow-down"></i> 1. Fetch &amp; Verify Data from Supabase</button>
-      <button id="btn-dl-backup" class="btn-secondary text-xs hidden">Download Raw JSON Backup</button>
-      <button id="btn-push-fb" class="btn-primary text-xs bg-emerald-600 hidden">2. Migrate All Data to Firebase Firestore</button>
+      <button id="btn-dl-backup" class="btn-secondary text-xs hidden"><i class="fa-solid fa-file-code"></i> Download Raw JSON Backup</button>
+      <button id="btn-push-fb" class="btn-primary text-xs bg-emerald-600 hidden"><i class="fa-solid fa-cloud-arrow-up"></i> 2. Migrate All Data to Firebase Firestore</button>
     </div>
 
     <div id="summary-grid" class="grid grid-cols-2 md:grid-cols-5 gap-3 hidden text-center text-xs"></div>
@@ -54,7 +56,6 @@
 
     let fetched = null;
 
-    // Fetch all rows with pagination (handles >1000 rows safely)
     async function fetchAllTable(sb, tableName) {
       let all = [];
       let from = 0;
@@ -85,7 +86,6 @@
           fetchAllTable(sb, 'wms_profiles').catch(() => [])
         ]);
 
-        // Calculate total stock checksum
         let netStock = 0;
         transactions.forEach(t => {
           const q = Number(t.qty) || 0;
@@ -190,19 +190,22 @@
               email: p.email,
               tier: isAdmin ? 'Admin' : 'Staff',
               active: true,
+              canEditDelete: isAdmin,
               permissions: isAdmin ? ['all'] : ['dashboard', 'transactions', 'reports']
             };
           });
           await DB.batchSave('employees', mappedUsers);
         }
 
-        await DB.save('settings', {
-          id: 'main',
-          companyName: 'Universal Tractor Co., Ltd.',
-          logoUrl: ''
-        });
+        const existingSettings = await DB.getAll('settings', true).catch(() => []);
+        if (!existingSettings.length) {
+          await DB.save('settings', {
+            id: 'main',
+            companyName: 'Universal Tractor Co., Ltd.',
+            logoUrl: ''
+          });
+        }
 
-        // Final Verification Read from Firebase
         await DB.clearCache();
         const verifyTxns = await DB.getAll('transactions', true);
         let fbNetStock = 0;
@@ -228,3 +231,4 @@
   </script>
 </body>
 </html>
+<!-- === END OF migrate.html (ကုတ်အဆုံး) === -->
