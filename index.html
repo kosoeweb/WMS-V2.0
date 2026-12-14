@@ -1,42 +1,72 @@
+<!-- === START OF index.html (ကုတ်အစ) === -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SmartWMS v3.0 — Enterprise Warehouse Management</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/style.css?v=3.2">
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- LOGIN SCREEN -->
-  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
-    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md space-y-5 border-t-4 border-blue-600">
-      <div class="text-center space-y-2">
-        <img data-brand-logo src="" class="h-14 mx-auto object-contain hidden">
-        <h1 data-brand-name class="text-xl font-extrabold text-slate-900">Warehouse Management System</h1>
-        <p class="text-xs text-slate-500">Sign in to access inventory &amp; warehouse operations</p>
+  <!-- MODERN ENTERPRISE LOGIN SCREEN -->
+  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 relative overflow-hidden">
+    <div class="absolute -top-24 -left-24 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-24 -right-24 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md space-y-6 border border-slate-200/80 relative z-10">
+      <div class="text-center space-y-2.5">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-800 text-white flex items-center justify-center mx-auto shadow-lg shadow-blue-600/30">
+          <img data-brand-logo src="" class="h-12 w-12 rounded-xl object-contain bg-white p-1 hidden">
+          <i id="login-default-icon" class="fa-solid fa-warehouse text-2xl"></i>
+        </div>
+        <div>
+          <h1 data-brand-name class="text-xl font-extrabold text-slate-900 tracking-tight">Warehouse Management System</h1>
+          <p class="text-xs text-slate-500 mt-1">Sign in to manage inventory, transfers &amp; live analytics</p>
+        </div>
       </div>
+
       <form id="f-login" class="space-y-4">
         <div>
-          <label class="text-xs font-bold text-slate-600 block mb-1">Email Address</label>
-          <input id="login-email" type="email" class="input-field" placeholder="admin@company.com" required>
+          <label class="text-xs font-bold text-slate-700 block mb-1.5">Email Address</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+              <i class="fa-solid fa-envelope text-xs"></i>
+            </span>
+            <input id="login-email" type="email" class="input-field !pl-9" placeholder="admin@company.com" required>
+          </div>
         </div>
+
         <div>
-          <label class="text-xs font-bold text-slate-600 block mb-1">Password</label>
-          <input id="login-pw" type="password" class="input-field" placeholder="••••••••" required>
+          <label class="text-xs font-bold text-slate-700 block mb-1.5">Password</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+              <i class="fa-solid fa-lock text-xs"></i>
+            </span>
+            <input id="login-pw" type="password" class="input-field !pl-9 !pr-10" placeholder="••••••••" required>
+            <button type="button" id="toggle-pw-vis" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700">
+              <i class="fa-solid fa-eye text-xs"></i>
+            </button>
+          </div>
         </div>
-        <button type="submit" id="btn-login" class="btn-primary w-full justify-center py-2.5 text-sm">
-          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+
+        <button type="submit" id="btn-login" class="btn-primary w-full py-3 text-sm mt-2">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In to Workspace
         </button>
       </form>
-      <div class="pt-3 border-t flex justify-between text-xs">
-        <a href="checker.html" class="text-blue-600 font-semibold hover:underline"><i class="fa-solid fa-qrcode mr-1"></i>Quick Stock Checker</a>
-        <a href="migrate.html" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-database mr-1"></i>Supabase Migration</a>
+
+      <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+        <a href="checker.html" class="inline-flex items-center gap-1.5 text-blue-600 font-semibold hover:text-blue-800 transition">
+          <i class="fa-solid fa-qrcode"></i> Quick Stock Checker
+        </a>
+        <a href="migrate.html" class="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-700 transition">
+          <i class="fa-solid fa-database"></i> Data Migration
+        </a>
       </div>
     </div>
   </div>
@@ -44,44 +74,62 @@
   <!-- MAIN WORKSPACE APP -->
   <div id="app-shell" class="hidden flex-1 flex flex-col lg:flex-row">
     <!-- Desktop Sidebar -->
-    <aside class="hidden lg:flex lg:w-64 lg:flex-col bg-slate-900 text-white p-4 shrink-0">
-      <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-800">
-        <img data-brand-logo src="" class="w-10 h-10 rounded-lg bg-white p-1 object-contain hidden">
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col bg-slate-950 text-white p-4 shrink-0 border-r border-slate-800">
+      <div class="flex items-center gap-3 pb-4 mb-5 border-b border-slate-800/80">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-700 flex items-center justify-center shrink-0 shadow-md">
+          <img data-brand-logo src="" class="w-9 h-9 rounded-lg bg-white p-0.5 object-contain hidden">
+          <i class="fa-solid fa-cubes-stacked text-white text-base"></i>
+        </div>
         <div class="min-w-0">
-          <div data-brand-name class="font-extrabold text-sm truncate">SmartWMS v3.0</div>
-          <div class="text-[11px] text-blue-400">Cloud Warehouse Suite</div>
+          <div data-brand-name class="font-extrabold text-sm text-white truncate">SmartWMS v3.0</div>
+          <div class="text-[11px] text-blue-400 font-medium">Enterprise Cloud Suite</div>
         </div>
       </div>
 
-      <nav id="sidebar-nav" class="space-y-1 flex-1"></nav>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Main Menu</div>
+      <nav id="sidebar-nav" class="space-y-1.5 flex-1"></nav>
 
-      <div class="pt-4 border-t border-slate-800 space-y-2 text-xs">
-        <a href="checker.html" target="_blank" class="nav-item text-emerald-300"><i class="fa-solid fa-qrcode w-4"></i> Quick Stock Checker</a>
-        <button id="btn-logout" class="nav-item w-full text-rose-300"><i class="fa-solid fa-power-off w-4"></i> <span data-i18n="logout">Logout</span></button>
+      <div class="pt-4 border-t border-slate-800/80 space-y-1.5 text-xs">
+        <a href="checker.html" target="_blank" class="nav-item !text-emerald-400 hover:!bg-emerald-950/50">
+          <i class="fa-solid fa-qrcode w-4"></i> Quick Stock Checker
+        </a>
+        <button id="btn-logout" class="nav-item w-full !text-rose-400 hover:!bg-rose-950/50">
+          <i class="fa-solid fa-power-off w-4"></i> <span data-i18n="logout">Logout</span>
+        </button>
       </div>
     </aside>
 
     <!-- Main Content Area -->
     <div class="flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
       <!-- Top Header -->
-      <header class="bg-white border-b px-4 py-3 flex flex-wrap justify-between items-center gap-2 sticky top-0 z-30">
-        <div class="flex items-center gap-2.5">
-          <img data-brand-logo src="" class="w-8 h-8 rounded object-contain lg:hidden hidden">
-          <h2 id="page-heading" class="font-extrabold text-base text-slate-800">BI Dashboard</h2>
+      <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-3 sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+          <img data-brand-logo src="" class="w-8 h-8 rounded-lg object-contain lg:hidden hidden">
+          <div>
+            <h2 id="page-heading" class="font-extrabold text-base md:text-lg text-slate-900 leading-tight">BI Dashboard</h2>
+            <p class="text-[11px] text-slate-400 hidden sm:block">Real-time inventory control &amp; warehouse operations</p>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button id="btn-lang-toggle" class="btn-secondary text-xs py-1.5 px-2.5" title="Switch Language">
+        <div class="flex items-center gap-2.5">
+          <button id="btn-lang-toggle" class="btn-secondary !py-1.5 !px-3 !text-xs" title="Switch Language">
             <i class="fa-solid fa-language text-indigo-600"></i> <span id="lang-label">EN</span>
           </button>
-          <button id="btn-sync-cloud" class="btn-secondary text-xs py-1.5 px-2.5" title="Force Sync from Firebase">
+          <button id="btn-sync-cloud" class="btn-secondary !py-1.5 !px-3 !text-xs" title="Force Sync from Firebase">
             <i class="fa-solid fa-rotate text-emerald-600"></i> <span class="hidden sm:inline" data-i18n="sync_cloud">Sync Cloud</span>
           </button>
-          <div class="text-right hidden sm:block pl-2 border-l">
-            <div id="user-name-lbl" class="text-xs font-bold text-slate-800">-</div>
-            <div id="user-role-lbl" class="text-[10px] font-bold text-blue-600 uppercase">-</div>
+
+          <div class="flex items-center gap-2.5 pl-3 ml-1 border-l border-slate-200">
+            <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-extrabold text-xs flex items-center justify-center uppercase" id="user-avatar-initials">U</div>
+            <div class="text-left hidden sm:block leading-tight">
+              <div id="user-name-lbl" class="text-xs font-bold text-slate-800">-</div>
+              <div id="user-role-lbl" class="text-[10px] font-bold text-blue-600 uppercase">-</div>
+            </div>
           </div>
-          <button id="btn-logout-mob" class="lg:hidden btn-secondary text-xs py-1.5 px-2 text-rose-600"><i class="fa-solid fa-power-off"></i></button>
+
+          <button id="btn-logout-mob" class="lg:hidden btn-secondary !py-1.5 !px-2.5 !text-rose-600">
+            <i class="fa-solid fa-power-off"></i>
+          </button>
         </div>
       </header>
 
@@ -89,7 +137,7 @@
     </div>
 
     <!-- Mobile Bottom Navigation -->
-    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-900 text-white flex justify-around py-2 z-40 border-t border-slate-800 text-[11px]"></nav>
+    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-950 text-white flex justify-around py-2 z-40 border-t border-slate-800 text-[11px]"></nav>
   </div>
 
   <script type="module">
@@ -134,7 +182,7 @@
       const allowed = ROUTES.filter(r => Auth.can(r.perm));
       document.getElementById('sidebar-nav').innerHTML = allowed.map(r => `
         <div data-route="${r.id}" class="nav-item ${currentRoute === r.id ? 'active' : ''}">
-          <i class="fa-solid ${r.icon} w-4"></i>
+          <i class="fa-solid ${r.icon} w-4 text-center"></i>
           <span>${i18n.t(r.key)}</span>
         </div>
       `).join('');
@@ -152,10 +200,19 @@
       document.getElementById('lang-label').textContent = i18n.getLang().toUpperCase();
     }
 
-    // Apply cached branding immediately
+    document.getElementById('toggle-pw-vis').onclick = () => {
+      const inp = document.getElementById('login-pw');
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      document.getElementById('toggle-pw-vis').innerHTML = `<i class="fa-solid ${isPw ? 'fa-eye-slash' : 'fa-eye'} text-xs"></i>`;
+    };
+
     try {
       const cachedBrand = JSON.parse(localStorage.getItem('smartwms_brand_cache') || 'null');
-      if (cachedBrand) Utils.applyBrandIdentity(cachedBrand);
+      if (cachedBrand) {
+        Utils.applyBrandIdentity(cachedBrand);
+        if (cachedBrand.logoUrl) document.getElementById('login-default-icon')?.classList.add('hidden');
+      }
     } catch (_) {}
 
     Auth.init(async (user, profile) => {
@@ -167,8 +224,10 @@
 
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
-      document.getElementById('user-name-lbl').textContent = profile.name || user.email;
+      const displayName = profile.name || user.email;
+      document.getElementById('user-name-lbl').textContent = displayName;
       document.getElementById('user-role-lbl').textContent = profile.tier || 'Staff';
+      document.getElementById('user-avatar-initials').textContent = displayName.slice(0, 2).toUpperCase();
 
       const settingsList = await DB.getAll('settings').catch(() => []);
       if (settingsList[0]) Utils.applyBrandIdentity(settingsList[0]);
@@ -182,11 +241,13 @@
       e.preventDefault();
       const btn = document.getElementById('btn-login');
       btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Signing in...`;
       try {
         await Auth.login(document.getElementById('login-email').value.trim(), document.getElementById('login-pw').value);
       } catch (err) {
         Utils.toast('Login failed: ' + err.message, 'error');
         btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Sign In to Workspace`;
       }
     };
 
@@ -207,3 +268,4 @@
   </script>
 </body>
 </html>
+<!-- === END OF index.html (ကုတ်အဆုံး) === -->
