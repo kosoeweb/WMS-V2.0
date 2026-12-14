@@ -1,12 +1,10 @@
-/* === START OF js/modules/master.js (ကုတ်အစ) === */
+// === START OF js/modules/master.js (ကုတ်အစ) ===
 import { DB } from '../core/db.js';
 import { Auth } from '../core/auth.js';
 import { Utils } from '../core/utils.js';
 import { ExcelTool } from '../core/excel.js';
 import { BarcodeTool } from '../core/barcode.js';
 import { Audit } from '../core/audit.js';
-import { storage } from '../config/firebase-config.js';
-import { ref, uploadString, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
 // Helper: Build full 3-layer path for Categories
 export function getCategoryPath(c, allCats) {
@@ -41,7 +39,6 @@ export async function renderMaster(container, activeTab = 'items') {
   const s = settingsList[0] || {};
   const canEdit = Auth.can('all') || Auth.can('master');
 
-  // Normalize legacy records seamlessly into 3-layer compatible view
   const categories = rawCategories.map(c => ({
     ...c,
     level: c.level || (c.subcat ? 2 : 1),
@@ -170,7 +167,6 @@ export async function renderMaster(container, activeTab = 'items') {
     const openItemModal = (existing = null) => {
       const isEdit = !!existing;
       const it = existing || { code: '', name: '', cat: '', subcat: '', childcat: '', size: '', unit: 'PCS', minStock: 0, other: '', desc_text: '', remark: '', photoUrl: '', status: 'Active' };
-      const allCatPaths = categories.map(c => getCategoryPath(c, categories));
       const l1Names = [...new Set(categories.filter(c => c.level === 1).map(c => c.name))];
 
       Utils.openModal(isEdit ? `Edit Item: ${it.code}` : 'Create New Item', `
@@ -212,9 +208,12 @@ export async function renderMaster(container, activeTab = 'items') {
 
           <div class="flex items-center gap-4 p-3 bg-slate-50 rounded-xl border">
             <img id="im-preview" src="${it.photoUrl || ''}" class="w-16 h-16 object-cover rounded-lg border bg-white ${it.photoUrl ? '' : 'hidden'}">
-            <div class="flex-1">
-              <label class="font-semibold block mb-1">Item Photo (Auto-compressed)</label>
-              <input type="file" id="im-file" accept="image/*" class="text-xs">
+            <div class="flex-1 space-y-1.5">
+              <label class="font-semibold block">Item Photo (Auto-compressed for fast Firestore storage)</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="file" id="im-file" accept="image/*" class="text-xs">
+                ${it.photoUrl ? `<button type="button" id="im-clear-photo" class="text-rose-600 font-semibold text-[11px] hover:underline">Remove Photo</button>` : ''}
+              </div>
             </div>
           </div>
 
@@ -223,7 +222,7 @@ export async function renderMaster(container, activeTab = 'items') {
         </form>
       `, 'lg');
 
-      let pendingBase64 = '';
+      let currentPhotoUrl = it.photoUrl || '';
       const syncCatLists = () => {
         const l1Val = document.getElementById('im-cat').value.trim();
         const l2Val = document.getElementById('im-subcat').value.trim();
@@ -239,14 +238,25 @@ export async function renderMaster(container, activeTab = 'items') {
       document.getElementById('im-cat').oninput = syncCatLists;
       document.getElementById('im-subcat').oninput = syncCatLists;
 
+      // Compress image to 420px / 0.72 quality (~30KB Base64) so it saves directly to Firestore without Firebase Storage
       document.getElementById('im-file').onchange = async (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
-        pendingBase64 = await Utils.compressImage(f, 700, 0.78);
+        currentPhotoUrl = await Utils.compressImage(f, 420, 0.72);
         const prev = document.getElementById('im-preview');
-        prev.src = pendingBase64;
+        prev.src = currentPhotoUrl;
         prev.classList.remove('hidden');
       };
+
+      const clrBtn = document.getElementById('im-clear-photo');
+      if (clrBtn) {
+        clrBtn.onclick = () => {
+          currentPhotoUrl = '';
+          const prev = document.getElementById('im-preview');
+          prev.src = '';
+          prev.classList.add('hidden');
+        };
+      }
 
       document.getElementById('f-item').onsubmit = async (e) => {
         e.preventDefault();
@@ -258,17 +268,6 @@ export async function renderMaster(container, activeTab = 'items') {
           const code = document.getElementById('im-code').value.trim().toUpperCase();
           if (!isEdit && items.some(x => x.code.toUpperCase() === code)) {
             throw new Error(`Item Code ${code} already exists!`);
-          }
-
-          let photoUrl = it.photoUrl || '';
-          if (pendingBase64) {
-            try {
-              const sRef = ref(storage, `wms_photos/item_${code}_${Date.now()}.jpg`);
-              await uploadString(sRef, pendingBase64, 'data_url');
-              photoUrl = await getDownloadURL(sRef);
-            } catch (_) {
-              photoUrl = pendingBase64;
-            }
           }
 
           await DB.save('items', {
@@ -286,7 +285,7 @@ export async function renderMaster(container, activeTab = 'items') {
             desc_text: document.getElementById('im-desc').value.trim(),
             remark: document.getElementById('im-remark').value.trim(),
             status: document.getElementById('im-status').value,
-            photoUrl
+            photoUrl: currentPhotoUrl
           });
 
           await Audit.log(isEdit ? 'ITEM_UPDATED' : 'ITEM_CREATED', 'master', `${code} - ${document.getElementById('im-name').value.trim()}`);
@@ -576,4 +575,4 @@ export async function renderMaster(container, activeTab = 'items') {
 
   Utils.enableTableSort(panel);
 }
-/* === END OF js/modules/master.js (ကုတ်အဆုံး) === */
+// === END OF js/modules/master.js (ကုတ်အဆုံး) ===
