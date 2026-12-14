@@ -1,3 +1,4 @@
+/* === START OF js/modules/reports.js (ကုတ်အစ) === */
 import { DB } from '../core/db.js';
 import { Utils } from '../core/utils.js';
 import { ExcelTool } from '../core/excel.js';
@@ -14,10 +15,9 @@ function isDateInRange(dateStr, fromISO, toISO) {
 }
 
 export async function renderReports(container, tab = 'summary') {
-  const [items, txns, locations, settingsList] = await Promise.all([
+  const [items, txns, settingsList] = await Promise.all([
     DB.getAll('items'),
     DB.getAll('transactions'),
-    DB.getAll('locations'),
     DB.getAll('settings')
   ]);
   const s = settingsList[0] || {};
@@ -26,10 +26,12 @@ export async function renderReports(container, tab = 'summary') {
 
   container.innerHTML = `
     <div class="card p-2 mb-4 flex gap-1.5 overflow-x-auto">
-      <button data-rtab="summary" class="tab-btn ${tab === 'summary' ? 'active' : ''}"><i class="fa-solid fa-boxes-stacked mr-1.5"></i>Stock Balance Summary</button>
-      <button data-rtab="item_detail" class="tab-btn ${tab === 'item_detail' ? 'active' : ''}"><i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i>Item &amp; Location Breakdown</button>
-      <button data-rtab="ledger" class="tab-btn ${tab === 'ledger' ? 'active' : ''}"><i class="fa-solid fa-list-check mr-1.5"></i>Transaction Ledger</button>
-      <button data-rtab="movement" class="tab-btn ${tab === 'movement' ? 'active' : ''}"><i class="fa-solid fa-arrows-rotate mr-1.5"></i>Movement &amp; Turnover</button>
+      <button data-rtab="summary" class="tab-btn ${tab === 'summary' ? 'active' : ''}"><i class="fa-solid fa-boxes-stacked"></i> Stock Balance Summary</button>
+      <button data-rtab="loc_matrix" class="tab-btn ${tab === 'loc_matrix' ? 'active' : ''}"><i class="fa-solid fa-warehouse"></i> Location Valuation &amp; Stock</button>
+      <button data-rtab="cat_summary" class="tab-btn ${tab === 'cat_summary' ? 'active' : ''}"><i class="fa-solid fa-sitemap"></i> Category Stock Breakdown</button>
+      <button data-rtab="item_detail" class="tab-btn ${tab === 'item_detail' ? 'active' : ''}"><i class="fa-solid fa-magnifying-glass-chart"></i> Item Card &amp; Specs</button>
+      <button data-rtab="ledger" class="tab-btn ${tab === 'ledger' ? 'active' : ''}"><i class="fa-solid fa-list-check"></i> Transaction Ledger</button>
+      <button data-rtab="movement" class="tab-btn ${tab === 'movement' ? 'active' : ''}"><i class="fa-solid fa-arrows-rotate"></i> Movement &amp; Slow-Moving</button>
     </div>
     <div id="report-panel"></div>
   `;
@@ -40,9 +42,9 @@ export async function renderReports(container, tab = 'summary') {
 
   const panel = document.getElementById('report-panel');
 
-  // REPORT 1: STOCK BALANCE SUMMARY
+  // 1. STOCK BALANCE SUMMARY
   if (tab === 'summary') {
-    const locNames = [...new Set(locations.map(l => `${l.main} - ${l.sub}`))];
+    const locNames = [...new Set(txns.map(t => t.location).filter(Boolean))].sort();
     const sumMap = {};
     txns.forEach(t => {
       const code = String(t.item || '').toUpperCase();
@@ -56,7 +58,13 @@ export async function renderReports(container, tab = 'summary') {
 
     const rows = Object.values(sumMap).filter(r => r.bal !== 0).map(r => {
       const it = itemMap.get(r.code);
-      return { ...r, name: it?.name || r.code, cat: it?.cat || '', photoUrl: it?.photoUrl || '', minStock: Number(it?.minStock) || 0 };
+      return {
+        ...r,
+        name: it?.name || r.code,
+        cat: [it?.cat, it?.subcat, it?.childcat].filter(Boolean).join(' › ') || '-',
+        photoUrl: it?.photoUrl || '',
+        minStock: Number(it?.minStock) || 0
+      };
     });
 
     panel.innerHTML = `
@@ -64,7 +72,7 @@ export async function renderReports(container, tab = 'summary') {
         <div class="flex flex-wrap gap-2 justify-between items-center">
           <div class="flex flex-wrap gap-2">
             <input id="rs-q" class="input-field text-xs w-52" placeholder="Search Item Code / Name...">
-            <select id="rs-loc" class="input-field text-xs w-48">
+            <select id="rs-loc" class="input-field text-xs w-52">
               <option value="">All Locations</option>
               ${locNames.map(l => `<option value="${l}">${l}</option>`).join('')}
             </select>
@@ -73,7 +81,7 @@ export async function renderReports(container, tab = 'summary') {
             </label>
           </div>
           <div class="flex gap-2">
-            <button id="rs-print" class="btn-secondary text-xs"><i class="fa-solid fa-print"></i> Print</button>
+            <button id="rs-print" class="btn-secondary text-xs"><i class="fa-solid fa-print"></i> Print A4</button>
             <button id="rs-exp" class="btn-primary text-xs"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
           </div>
         </div>
@@ -103,7 +111,7 @@ export async function renderReports(container, tab = 'summary') {
 
       document.getElementById('rs-tbody').innerHTML = currentFiltered.length ? currentFiltered.map(r => `
         <tr class="hover:bg-slate-50">
-          <td class="p-2.5">${r.photoUrl ? `<img src="${r.photoUrl}" class="w-9 h-9 object-cover rounded">` : '-'}</td>
+          <td class="p-2.5">${r.photoUrl ? `<img src="${r.photoUrl}" class="prod-thumb">` : '-'}</td>
           <td class="p-2.5 font-mono font-bold text-blue-700">${r.code}</td>
           <td class="p-2.5 font-semibold">${r.name}</td>
           <td class="p-2.5 text-slate-500">${r.cat}</td>
@@ -124,13 +132,117 @@ export async function renderReports(container, tab = 'summary') {
       title: 'STOCK BALANCE SUMMARY REPORT',
       docNo: `RPT-${Utils.today()}`,
       date: Utils.nowStr(),
+      forceLayout: 'a4_modern',
       bodyHTML: `<table><thead><tr><th>Code</th><th>Item Name</th><th>Location</th><th style="text-align:right;">Balance</th><th>Latest IN</th></tr></thead><tbody>${currentFiltered.map(r => `<tr><td>${r.code}</td><td>${r.name}</td><td>${r.location}</td><td style="text-align:right;font-weight:700;">${r.bal}</td><td>${r.lastIn}</td></tr>`).join('')}</tbody></table>`,
       settings: s
     });
     draw();
   }
 
-  // REPORT 2: ITEM & LOCATION BREAKDOWN
+  // 2. LOCATION STOCK SUMMARY
+  else if (tab === 'loc_matrix') {
+    const locStats = {};
+    txns.forEach(t => {
+      const code = String(t.item || '').toUpperCase();
+      if (!itemMap.has(code)) return;
+      const loc = t.location || 'Unassigned';
+      if (!locStats[loc]) locStats[loc] = { location: loc, skus: new Set(), totalIn: 0, totalOut: 0, netBalance: 0 };
+      const q = Number(t.qty) || 0;
+      locStats[loc].skus.add(code);
+      if (t.type === 'IN') { locStats[loc].totalIn += q; locStats[loc].netBalance += q; }
+      else if (t.type === 'OUT') { locStats[loc].totalOut += q; locStats[loc].netBalance -= q; }
+    });
+
+    const list = Object.values(locStats).map(x => ({
+      Location: x.location,
+      ActiveSKUs: x.skus.size,
+      TotalIN: x.totalIn,
+      TotalOUT: x.totalOut,
+      CurrentBalance: x.netBalance
+    }));
+
+    panel.innerHTML = `
+      <div class="card p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="font-bold text-sm">Warehouse / Location Stock Summary</h3>
+          <button id="rloc-exp" class="btn-primary text-xs"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-800 text-white">
+              <tr><th class="p-2.5">Location Path</th><th class="p-2.5 text-right">Distinct SKUs</th><th class="p-2.5 text-right">Total IN</th><th class="p-2.5 text-right">Total OUT</th><th class="p-2.5 text-right">Current Stock</th></tr>
+            </thead>
+            <tbody class="divide-y">
+              ${list.map(r => `
+                <tr class="hover:bg-slate-50">
+                  <td class="p-2.5 font-bold text-blue-800">${r.Location}</td>
+                  <td class="p-2.5 text-right font-semibold">${r.ActiveSKUs}</td>
+                  <td class="p-2.5 text-right text-emerald-600 font-bold">+${r.TotalIN}</td>
+                  <td class="p-2.5 text-right text-rose-600 font-bold">-${r.TotalOUT}</td>
+                  <td class="p-2.5 text-right font-extrabold text-slate-900">${r.CurrentBalance}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    document.getElementById('rloc-exp').onclick = () => ExcelTool.exportJSON(list, `Location_Stock_Summary_${Utils.today()}.xlsx`, 'Locations');
+  }
+
+  // 3. CATEGORY STOCK BREAKDOWN
+  else if (tab === 'cat_summary') {
+    const catStats = {};
+    txns.forEach(t => {
+      const code = String(t.item || '').toUpperCase();
+      const it = itemMap.get(code);
+      if (!it) return;
+      const catKey = [it.cat, it.subcat, it.childcat].filter(Boolean).join(' › ') || 'Uncategorized';
+      if (!catStats[catKey]) catStats[catKey] = { CategoryPath: catKey, skus: new Set(), TotalIN: 0, TotalOUT: 0, CurrentStock: 0 };
+      const q = Number(t.qty) || 0;
+      catStats[catKey].skus.add(code);
+      if (t.type === 'IN') { catStats[catKey].TotalIN += q; catStats[catKey].CurrentStock += q; }
+      else if (t.type === 'OUT') { catStats[catKey].TotalOUT += q; catStats[catKey].CurrentStock -= q; }
+    });
+
+    const list = Object.values(catStats).map(x => ({
+      CategoryPath: x.CategoryPath,
+      SKUCount: x.skus.size,
+      TotalIN: x.TotalIN,
+      TotalOUT: x.TotalOUT,
+      CurrentStock: x.CurrentStock
+    }));
+
+    panel.innerHTML = `
+      <div class="card p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="font-bold text-sm">3-Layer Category Stock Breakdown</h3>
+          <button id="rcat-exp" class="btn-primary text-xs"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-800 text-white">
+              <tr><th class="p-2.5">Category Path</th><th class="p-2.5 text-right">SKU Count</th><th class="p-2.5 text-right">Total IN</th><th class="p-2.5 text-right">Total OUT</th><th class="p-2.5 text-right">Current Stock</th></tr>
+            </thead>
+            <tbody class="divide-y">
+              ${list.map(r => `
+                <tr class="hover:bg-slate-50">
+                  <td class="p-2.5 font-bold">${r.CategoryPath}</td>
+                  <td class="p-2.5 text-right">${r.SKUCount}</td>
+                  <td class="p-2.5 text-right text-emerald-600 font-bold">+${r.TotalIN}</td>
+                  <td class="p-2.5 text-right text-rose-600 font-bold">-${r.TotalOUT}</td>
+                  <td class="p-2.5 text-right font-extrabold">${r.CurrentStock}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    document.getElementById('rcat-exp').onclick = () => ExcelTool.exportJSON(list, `Category_Stock_Breakdown_${Utils.today()}.xlsx`, 'Categories');
+  }
+
+  // 4. ITEM CARD & SPECS BREAKDOWN
   else if (tab === 'item_detail') {
     panel.innerHTML = `
       <div class="card p-4 space-y-4">
@@ -171,7 +283,7 @@ export async function renderReports(container, tab = 'summary') {
           ${it.photoUrl ? `<img src="${it.photoUrl}" class="w-24 h-24 object-cover rounded-xl border bg-white">` : ''}
           <div class="flex-1 space-y-1">
             <div class="text-base font-extrabold text-blue-900">${it.name} <span class="font-mono text-xs text-slate-500">(${it.code})</span></div>
-            <div><strong>Category:</strong> ${it.cat || '-'} › ${it.subcat || '-'} • <strong>Size:</strong> ${it.size || '-'}</div>
+            <div><strong>Category:</strong> ${[it.cat, it.subcat, it.childcat].filter(Boolean).join(' › ') || '-'} • <strong>Size:</strong> ${it.size || '-'}</div>
             <div><strong>Other Name:</strong> ${it.other || '-'} • <strong>Description:</strong> ${it.desc_text || '-'}</div>
           </div>
           <div class="px-5 py-3 bg-blue-600 text-white rounded-xl text-center">
@@ -189,7 +301,7 @@ export async function renderReports(container, tab = 'summary') {
     };
   }
 
-  // REPORT 3: DETAILED TRANSACTION LEDGER (WITH DATE RANGE)
+  // 5. DETAILED TRANSACTION LEDGER
   else if (tab === 'ledger') {
     panel.innerHTML = `
       <div class="card p-4 space-y-3">
@@ -253,7 +365,7 @@ export async function renderReports(container, tab = 'summary') {
     draw();
   }
 
-  // REPORT 4: MOVEMENT & TURNOVER ANALYSIS
+  // 6. MOVEMENT & SLOW-MOVING STOCK ANALYSIS
   else if (tab === 'movement') {
     const mov = activeItems.map(it => {
       const code = it.code.toUpperCase();
@@ -302,3 +414,4 @@ export async function renderReports(container, tab = 'summary') {
 
   Utils.enableTableSort(panel);
 }
+/* === END OF js/modules/reports.js (ကုတ်အဆုံး) === */
