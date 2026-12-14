@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — SmartWMS Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-md rounded-2xl shadow-lg border-t-4 border-blue-900 p-7">
+    <div class="text-center mb-6">
+      <img id="login-logo" src="https://via.placeholder.com/64x64/1e3a8a/ffffff?text=WMS" class="h-16 mx-auto rounded-xl object-contain mb-3" />
+      <h2 id="login-company" class="font-bold text-lg text-slate-800">Universal Tractor Co., Ltd.</h2>
+      <p class="text-xs text-slate-500">Warehouse Management System • Sign In</p>
+    </div>
+    <form id="login-form" class="space-y-4">
+      <div>
+        <label class="text-xs font-bold text-slate-600 block mb-1">Email Address</label>
+        <input id="email" type="email" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-blue-600 outline-none" placeholder="admin@company.com" />
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-600 block mb-1">Password</label>
+        <input id="password" type="password" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:border-blue-600 outline-none" placeholder="••••••••" />
+      </div>
+      <div id="login-err" class="text-xs text-rose-600 font-semibold hidden"></div>
+      <button type="submit" id="btn-login" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg text-sm transition">
+        <i class="fa-solid fa-right-to-bracket mr-1"></i> Log In
+      </button>
+    </form>
+    <div class="mt-4 pt-4 border-t text-center">
+      <a href="checker.html" class="text-xs font-semibold text-blue-700 hover:underline"><i class="fa-solid fa-qrcode mr-1"></i>Open Quick Stock Checker</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth } from './js/firebase-config.js';
+    import { signInWithEmailAndPassword, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+
+    try {
+      const cached = JSON.parse(localStorage.getItem('smartwms_brand_cache') || '{}');
+      if (cached.companyName) document.getElementById('login-company').textContent = cached.companyName;
+      if (cached.logoUrl) document.getElementById('login-logo').src = cached.logoUrl;
+    } catch (_) {}
+
+    onAuthStateChanged(auth, (user) => { if (user) window.location.href = 'index.html'; });
+
+    document.getElementById('login-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-login');
+      const errBox = document.getElementById('login-err');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking...';
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById('email').value.trim(), document.getElementById('password').value);
+        window.location.href = 'index.html';
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> Log In';
+      }
+    };
+  </script>
+</body>
+</html>

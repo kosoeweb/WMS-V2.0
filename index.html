@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartWMS v3.0 — Enterprise Warehouse Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md space-y-5 border-t-4 border-blue-600">
+      <div class="text-center space-y-2">
+        <img data-brand-logo src="" class="h-14 mx-auto object-contain hidden">
+        <h1 data-brand-name class="text-xl font-extrabold text-slate-900">Warehouse Management System</h1>
+        <p class="text-xs text-slate-500">Sign in to access inventory &amp; warehouse operations</p>
+      </div>
+      <form id="f-login" class="space-y-4">
+        <div>
+          <label class="text-xs font-bold text-slate-600 block mb-1">Email Address</label>
+          <input id="login-email" type="email" class="input-field" placeholder="admin@company.com" required>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600 block mb-1">Password</label>
+          <input id="login-pw" type="password" class="input-field" placeholder="••••••••" required>
+        </div>
+        <button type="submit" id="btn-login" class="btn-primary w-full justify-center py-2.5 text-sm">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+      </form>
+      <div class="pt-3 border-t flex justify-between text-xs">
+        <a href="checker.html" class="text-blue-600 font-semibold hover:underline"><i class="fa-solid fa-qrcode mr-1"></i>Quick Stock Checker</a>
+        <a href="migrate.html" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-database mr-1"></i>Supabase Migration</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE APP -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col lg:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:w-64 lg:flex-col bg-slate-900 text-white p-4 shrink-0">
+      <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-800">
+        <img data-brand-logo src="" class="w-10 h-10 rounded-lg bg-white p-1 object-contain hidden">
+        <div class="min-w-0">
+          <div data-brand-name class="font-extrabold text-sm truncate">SmartWMS v3.0</div>
+          <div class="text-[11px] text-blue-400">Cloud Warehouse Suite</div>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="space-y-1 flex-1"></nav>
+
+      <div class="pt-4 border-t border-slate-800 space-y-2 text-xs">
+        <a href="checker.html" target="_blank" class="nav-item text-emerald-300"><i class="fa-solid fa-qrcode w-4"></i> Quick Stock Checker</a>
+        <button id="btn-logout" class="nav-item w-full text-rose-300"><i class="fa-solid fa-power-off w-4"></i> <span data-i18n="logout">Logout</span></button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
+      <!-- Top Header -->
+      <header class="bg-white border-b px-4 py-3 flex flex-wrap justify-between items-center gap-2 sticky top-0 z-30">
+        <div class="flex items-center gap-2.5">
+          <img data-brand-logo src="" class="w-8 h-8 rounded object-contain lg:hidden hidden">
+          <h2 id="page-heading" class="font-extrabold text-base text-slate-800">BI Dashboard</h2>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-lang-toggle" class="btn-secondary text-xs py-1.5 px-2.5" title="Switch Language">
+            <i class="fa-solid fa-language text-indigo-600"></i> <span id="lang-label">EN</span>
+          </button>
+          <button id="btn-sync-cloud" class="btn-secondary text-xs py-1.5 px-2.5" title="Force Sync from Firebase">
+            <i class="fa-solid fa-rotate text-emerald-600"></i> <span class="hidden sm:inline" data-i18n="sync_cloud">Sync Cloud</span>
+          </button>
+          <div class="text-right hidden sm:block pl-2 border-l">
+            <div id="user-name-lbl" class="text-xs font-bold text-slate-800">-</div>
+            <div id="user-role-lbl" class="text-[10px] font-bold text-blue-600 uppercase">-</div>
+          </div>
+          <button id="btn-logout-mob" class="lg:hidden btn-secondary text-xs py-1.5 px-2 text-rose-600"><i class="fa-solid fa-power-off"></i></button>
+        </div>
+      </header>
+
+      <main id="main-container" class="p-4 md:p-6 flex-1 max-w-7xl w-full mx-auto"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-slate-900 text-white flex justify-around py-2 z-40 border-t border-slate-800 text-[11px]"></nav>
+  </div>
+
+  <script type="module">
+    import { Auth } from './js/core/auth.js';
+    import { DB } from './js/core/db.js';
+    import { i18n } from './js/core/i18n.js';
+    import { Utils } from './js/core/utils.js';
+    import { renderDashboard } from './js/modules/dashboard.js';
+    import { renderTransactions } from './js/modules/transactions.js';
+    import { renderMaster } from './js/modules/master.js';
+    import { renderReports } from './js/modules/reports.js';
+    import { renderSettings } from './js/modules/settings.js';
+
+    let currentRoute = 'dashboard';
+
+    const ROUTES = [
+      { id: 'dashboard', key: 'nav_dashboard', icon: 'fa-chart-pie', perm: 'dashboard' },
+      { id: 'transactions', key: 'nav_transactions', icon: 'fa-right-left', perm: 'transactions' },
+      { id: 'master', key: 'nav_master', icon: 'fa-boxes-stacked', perm: 'master' },
+      { id: 'reports', key: 'nav_reports', icon: 'fa-file-lines', perm: 'reports' },
+      { id: 'settings', key: 'nav_settings', icon: 'fa-gear', perm: 'settings' }
+    ];
+
+    function navigate(routeId) {
+      currentRoute = routeId;
+      const container = document.getElementById('main-container');
+      const rObj = ROUTES.find(r => r.id === routeId) || ROUTES[0];
+      document.getElementById('page-heading').textContent = i18n.t(rObj.key);
+
+      document.querySelectorAll('[data-route]').forEach(el => {
+        el.classList.toggle('active', el.dataset.route === routeId);
+      });
+
+      if (routeId === 'dashboard') renderDashboard(container, navigate);
+      else if (routeId === 'transactions') renderTransactions(container);
+      else if (routeId === 'master') renderMaster(container);
+      else if (routeId === 'reports') renderReports(container);
+      else if (routeId === 'settings') renderSettings(container);
+    }
+
+    function renderNavs() {
+      const allowed = ROUTES.filter(r => Auth.can(r.perm));
+      document.getElementById('sidebar-nav').innerHTML = allowed.map(r => `
+        <div data-route="${r.id}" class="nav-item ${currentRoute === r.id ? 'active' : ''}">
+          <i class="fa-solid ${r.icon} w-4"></i>
+          <span>${i18n.t(r.key)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('mobile-nav').innerHTML = allowed.map(r => `
+        <button data-route="${r.id}" class="flex flex-col items-center gap-0.5 px-2 ${currentRoute === r.id ? 'text-blue-400 font-bold' : 'text-slate-400'}">
+          <i class="fa-solid ${r.icon} text-sm"></i>
+          <span>${i18n.t(r.key).split(' ')[0]}</span>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-route]').forEach(el => {
+        el.onclick = () => navigate(el.dataset.route);
+      });
+      document.getElementById('lang-label').textContent = i18n.getLang().toUpperCase();
+    }
+
+    // Apply cached branding immediately
+    try {
+      const cachedBrand = JSON.parse(localStorage.getItem('smartwms_brand_cache') || 'null');
+      if (cachedBrand) Utils.applyBrandIdentity(cachedBrand);
+    } catch (_) {}
+
+    Auth.init(async (user, profile) => {
+      if (!user) {
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('user-name-lbl').textContent = profile.name || user.email;
+      document.getElementById('user-role-lbl').textContent = profile.tier || 'Staff';
+
+      const settingsList = await DB.getAll('settings').catch(() => []);
+      if (settingsList[0]) Utils.applyBrandIdentity(settingsList[0]);
+
+      renderNavs();
+      const firstRoute = ROUTES.find(r => Auth.can(r.perm))?.id || 'dashboard';
+      navigate(firstRoute);
+    });
+
+    document.getElementById('f-login').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true;
+      try {
+        await Auth.login(document.getElementById('login-email').value.trim(), document.getElementById('login-pw').value);
+      } catch (err) {
+        Utils.toast('Login failed: ' + err.message, 'error');
+        btn.disabled = false;
+      }
+    };
+
+    document.getElementById('btn-logout').onclick = () => Auth.logout();
+    document.getElementById('btn-logout-mob').onclick = () => Auth.logout();
+
+    document.getElementById('btn-lang-toggle').onclick = () => {
+      i18n.setLang(i18n.getLang() === 'en' ? 'my' : 'en');
+      renderNavs();
+      navigate(currentRoute);
+    };
+
+    document.getElementById('btn-sync-cloud').onclick = async () => {
+      await DB.clearCache();
+      Utils.toast('Synced fresh data from Firebase Cloud!');
+      navigate(currentRoute);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quick Stock Checker — SmartWMS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="bg-slate-100 min-h-screen pb-10">
+
+  <header class="bg-gradient-to-r from-blue-950 to-blue-800 text-white p-4 shadow-md">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img data-brand-logo src="" class="h-10 w-10 rounded-lg bg-white p-1 object-contain hidden">
+        <div>
+          <h1 data-brand-name class="font-extrabold text-base leading-tight">Warehouse Stock Checker</h1>
+          <p class="text-[11px] text-blue-200">Instant QR &amp; Barcode Balance Lookup</p>
+        </div>
+      </div>
+      <a href="index.html" class="text-xs bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg font-semibold">System Login</a>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto p-4 space-y-4">
+    <!-- Search Card -->
+    <div id="search-box-card" class="card p-5 space-y-4">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-sm text-slate-800">Search or Scan Item</h2>
+        <button id="btn-open-cam" class="btn-secondary text-xs"><i class="fa-solid fa-camera text-blue-600"></i> Scan QR / Barcode</button>
+      </div>
+
+      <div>
+        <input list="checker-dl" id="inp-code" class="input-field text-base font-mono py-2.5" placeholder="Enter or select Item Code...">
+        <datalist id="checker-dl"></datalist>
+      </div>
+
+      <button id="btn-check" class="btn-primary w-full justify-center py-2.5 text-sm">
+        <i class="fa-solid fa-magnifying-glass"></i> Check Live Stock
+      </button>
+    </div>
+
+    <!-- Result Card -->
+    <div id="result-card" class="card p-5 space-y-4 hidden">
+      <div class="text-center space-y-2">
+        <img id="res-img" src="" class="w-24 h-24 object-cover rounded-xl mx-auto border shadow-xs hidden">
+        <h3 id="res-name" class="font-extrabold text-lg text-blue-900"></h3>
+        <div id="res-code" class="font-mono text-xs text-slate-500"></div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-blue-50 border border-blue-200 text-center">
+        <div class="text-xs font-bold uppercase text-blue-700">Total Available Quantity</div>
+        <div id="res-total" class="text-3xl font-extrabold text-blue-950 mt-1">0</div>
+      </div>
+
+      <div class="p-3 bg-slate-50 rounded-xl border text-xs space-y-1">
+        <div><strong>Category:</strong> <span id="res-cat"></span></div>
+        <div><strong>Other Name:</strong> <span id="res-other" class="text-blue-700 font-semibold"></span></div>
+        <div><strong>Description:</strong> <span id="res-desc"></span></div>
+      </div>
+
+      <div>
+        <h4 class="font-bold text-xs uppercase text-emerald-700 mb-2"><i class="fa-solid fa-location-dot mr-1"></i>Location Breakdown</h4>
+        <div id="res-locs" class="space-y-2"></div>
+      </div>
+
+      <button id="btn-reset" class="btn-secondary w-full justify-center py-2.5 text-xs">
+        <i class="fa-solid fa-rotate-left"></i> New Search / Scan Another
+      </button>
+    </div>
+  </main>
+
+  <script type="module">
+    import { DB } from './js/core/db.js';
+    import { Utils } from './js/core/utils.js';
+    import { BarcodeTool } from './js/core/barcode.js';
+
+    let items = [];
+    let txns = [];
+
+    async function init() {
+      const [itemRows, txnRows, settingsRows] = await Promise.all([
+        DB.getAll('items'),
+        DB.getAll('transactions'),
+        DB.getAll('settings')
+      ]);
+      if (settingsRows[0]) Utils.applyBrandIdentity(settingsRows[0]);
+      items = itemRows.filter(i => i.status !== 'Inactive');
+      txns = txnRows;
+
+      document.getElementById('checker-dl').innerHTML = items.map(i => `<option value="${i.code}">${i.code} - ${i.name}</option>`).join('');
+
+      const scanned = new URLSearchParams(window.location.search).get('item');
+      if (scanned) {
+        document.getElementById('inp-code').value = scanned;
+        runCheck();
+      }
+    }
+
+    function runCheck() {
+      let code = document.getElementById('inp-code').value.trim().toUpperCase();
+      if (code.includes(' - ')) code = code.split(' - ')[0].trim();
+      if (!code) return Utils.toast('Enter an Item Code', 'warning');
+
+      const it = items.find(i => i.code.toUpperCase() === code);
+      if (!it) return Utils.toast('Item Code not found or inactive', 'error');
+
+      const locSum = {};
+      let total = 0;
+
+      txns.filter(t => String(t.item || '').toUpperCase() === code).forEach(t => {
+        if (!locSum[t.location]) locSum[t.location] = { bal: 0, lastIn: '-', remark: '' };
+        const q = Number(t.qty) || 0;
+        if (t.type === 'IN') {
+          locSum[t.location].bal += q;
+          total += q;
+          locSum[t.location].lastIn = t.date_str;
+          if (t.lineremark) locSum[t.location].remark = t.lineremark;
+        } else if (t.type === 'OUT') {
+          locSum[t.location].bal -= q;
+          total -= q;
+        }
+      });
+
+      document.getElementById('res-name').textContent = it.name;
+      document.getElementById('res-code').textContent = `Code: ${it.code}`;
+      document.getElementById('res-cat').textContent = [it.cat, it.subcat].filter(Boolean).join(' / ') || '-';
+      document.getElementById('res-other').textContent = it.other || '-';
+      document.getElementById('res-desc').textContent = it.desc_text || '-';
+      document.getElementById('res-total').textContent = total.toLocaleString();
+
+      const img = document.getElementById('res-img');
+      if (it.photoUrl) { img.src = it.photoUrl; img.classList.remove('hidden'); }
+      else img.classList.add('hidden');
+
+      const entries = Object.entries(locSum).filter(([, v]) => v.bal !== 0);
+      document.getElementById('res-locs').innerHTML = entries.length ? entries.map(([loc, d]) => `
+        <div class="p-3 rounded-xl border-l-4 border-emerald-600 bg-slate-50 flex justify-between items-center">
+          <div>
+            <div class="font-bold text-xs text-slate-800">${loc}</div>
+            <div class="text-[11px] text-slate-400">Last IN: ${d.lastIn}</div>
+            ${d.remark ? `<div class="text-[11px] text-slate-500 italic mt-0.5">${d.remark}</div>` : ''}
+          </div>
+          <div class="text-xl font-extrabold ${d.bal > 0 ? 'text-emerald-600' : 'text-rose-600'}">${d.bal}</div>
+        </div>
+      `).join('') : `<div class="p-3 bg-amber-50 text-amber-800 text-xs font-semibold rounded-xl text-center">No stock available in any location.</div>`;
+
+      document.getElementById('search-box-card').classList.add('hidden');
+      document.getElementById('result-card').classList.remove('hidden');
+    }
+
+    document.getElementById('btn-check').onclick = runCheck;
+    document.getElementById('btn-open-cam').onclick = () => {
+      BarcodeTool.openScanner((code) => {
+        document.getElementById('inp-code').value = code;
+        runCheck();
+      });
+    };
+    document.getElementById('btn-reset').onclick = () => {
+      window.history.pushState({}, '', window.location.pathname);
+      document.getElementById('result-card').classList.add('hidden');
+      document.getElementById('search-box-card').classList.remove('hidden');
+      document.getElementById('inp-code').value = '';
+    };
+
+    init();
+  </script>
+</body>
+</html>
